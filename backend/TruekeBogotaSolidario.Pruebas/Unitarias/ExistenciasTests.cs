@@ -374,6 +374,218 @@ public class ExistenciasTests
         Assert.Equal(7, (await Crear(Peticion(CondicionDto.Nuevo, true, 7, "Medias nuevas"))).UnidadesDisponibles);
     }
 
+    // ---------- Ajuste de la venta ya aceptada ----------
+
+    private static Task<SolicitudDto> ProponerAjusteAsync(EntornoNegocio e, Guid actor, Guid sol, int? cantidad = null, decimal? precio = null)
+        => e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ProponerAjusteAsync(actor, sol, new AjusteRequest { Cantidad = cantidad, PrecioPropuestoCop = precio }));
+
+    private static Task<SolicitudDto> ResponderAjusteAsync(EntornoNegocio e, Guid actor, Guid sol, bool aceptar)
+        => e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ResponderAjusteAsync(actor, sol, aceptar));
+
+    private static Task<SolicitudDto> RetirarAjusteAsync(EntornoNegocio e, Guid actor, Guid sol)
+        => e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.RetirarAjusteAsync(actor, sol));
+
+    /// <summary>Venta aceptada de 5 unidades a $10.000 sobre una publicación de 20 (quedan 15 libres y 5 apartadas).</summary>
+    private static async Task<(EntornoNegocio E, Guid Duenio, Guid Comprador, Guid Otro, Guid Pub, Guid Sol)> VentaAceptadaAsync(string sufijo, int unidades = 20, int cantidad = 5)
+    {
+        var e = new EntornoNegocio();
+        var (duenio, a, b) = await TresAsync(e, sufijo);
+        var pub = await PublicarVentaAsync(e, duenio, unidades);
+        var sol = await PedirAsync(e, a, pub.Id, cantidad: cantidad);
+        await AceptarAsync(e, duenio, sol.Id);
+        return (e, duenio, a, b, pub.Id, sol.Id);
+    }
+
+    [Fact]
+    public async Task El_vendedor_baja_el_precio_de_una_venta_aceptada_y_rige_cuando_el_comprador_lo_acepta()
+    {
+        var (e, duenio, comprador, _, pub, sol) = await VentaAceptadaAsync("ajPrecio");
+        using var _e = e;
+
+        var propuesta = await ProponerAjusteAsync(e, duenio, sol, precio: 9_000);
+        Assert.True(propuesta.AjusteEnCurso);
+        Assert.True(propuesta.AjustePropuestoPorMi);
+        Assert.Equal(9_000, propuesta.AjustePrecioCop);
+        Assert.Equal(Precio, propuesta.PrecioPropuestoCop); // hasta que respondan, nada cambia
+        var paraElComprador = await SolicitudAsync(e, comprador, sol);
+        Assert.True(paraElComprador.AjusteEnCurso);
+        Assert.False(paraElComprador.AjustePropuestoPorMi);
+
+        var aceptada = await ResponderAjusteAsync(e, comprador, sol, aceptar: true);
+        Assert.False(aceptada.AjusteEnCurso);
+        Assert.Equal((9_000m, 5), (aceptada.PrecioPropuestoCop, aceptada.Cantidad));
+        var publicada = await VerAsync(e, duenio, pub);
+        Assert.Equal((15, 5), (publicada.UnidadesDisponibles, publicada.UnidadesApartadas)); // solo cambió el precio
+        Assert.Equal(Precio, publicada.PrecioReferenciaCop); // el de la publicación no se toca
+    }
+
+    [Fact]
+    public async Task Bajar_las_unidades_de_una_venta_aceptada_devuelve_las_sobrantes_y_se_venden_las_acordadas()
+    {
+        var (e, duenio, comprador, _, pub, sol) = await VentaAceptadaAsync("ajBaja");
+        using var _e = e;
+
+        await ProponerAjusteAsync(e, comprador, sol, cantidad: 3); // solo entregaron 3
+        await ResponderAjusteAsync(e, duenio, sol, aceptar: true);
+
+        var tras = await VerAsync(e, duenio, pub);
+        Assert.Equal((17, 3, 0), (tras.UnidadesDisponibles, tras.UnidadesApartadas, tras.UnidadesVendidas));
+        await EntregarAsync(e, duenio, comprador, sol);
+        var vendida = await VerAsync(e, duenio, pub);
+        Assert.Equal((17, 0, 3), (vendida.UnidadesDisponibles, vendida.UnidadesApartadas, vendida.UnidadesVendidas));
+    }
+
+    [Fact]
+    public async Task Subir_las_unidades_exige_que_haya_libres_y_las_aparta_al_aceptar()
+    {
+        var (e, duenio, comprador, _, pub, sol) = await VentaAceptadaAsync("ajSube", unidades: 8);
+        using var _e = e; // quedan 3 libres y 5 apartadas
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, comprador, sol, cantidad: 9)); // solo caben hasta 8
+        await ProponerAjusteAsync(e, comprador, sol, cantidad: 8);
+        await ResponderAjusteAsync(e, duenio, sol, aceptar: true);
+
+        var tras = await VerAsync(e, duenio, pub);
+        Assert.Equal((0, 8), (tras.UnidadesDisponibles, tras.UnidadesApartadas));
+        Assert.Equal("Agotada", tras.Estado); // se llevó las últimas
+    }
+
+    [Fact]
+    public async Task Si_otra_venta_se_llevo_las_unidades_mientras_tanto_aceptar_el_ajuste_falla_y_no_cambia_nada()
+    {
+        var (e, duenio, comprador, otro, pub, sol) = await VentaAceptadaAsync("ajCarrera", unidades: 8); // 3 libres
+        using var _e = e;
+        await ProponerAjusteAsync(e, comprador, sol, cantidad: 8); // pide 3 más
+        var solOtro = await PedirAsync(e, otro, pub, cantidad: 3);
+        await AceptarAsync(e, duenio, solOtro.Id); // se las lleva y no quedan libres
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ResponderAjusteAsync(e, duenio, sol, aceptar: true));
+        var tras = await SolicitudAsync(e, comprador, sol);
+        Assert.Equal(5, tras.Cantidad);
+        Assert.True(tras.AjusteEnCurso); // sigue esperando: se puede rechazar o retirar
+        await ResponderAjusteAsync(e, duenio, sol, aceptar: false);
+        Assert.False((await SolicitudAsync(e, comprador, sol)).AjusteEnCurso);
+    }
+
+    [Fact]
+    public async Task Con_un_ajuste_sin_responder_no_se_puede_confirmar_la_entrega()
+    {
+        var (e, duenio, comprador, _, _, sol) = await VentaAceptadaAsync("ajBloquea");
+        using var _e = e;
+        await ProponerAjusteAsync(e, comprador, sol, cantidad: 4);
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ConfirmarEntregaAsync(duenio, sol)));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ConfirmarEntregaAsync(comprador, sol)));
+        // Una vez respondido, sí.
+        await ResponderAjusteAsync(e, duenio, sol, aceptar: false);
+        await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ConfirmarEntregaAsync(duenio, sol));
+    }
+
+    [Fact]
+    public async Task Aceptar_un_ajuste_borra_las_confirmaciones_de_entrega_y_rechazarlo_las_conserva()
+    {
+        var (e, duenio, comprador, _, _, sol) = await VentaAceptadaAsync("ajConfirma");
+        using var _e = e;
+        await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ConfirmarEntregaAsync(duenio, sol)); // Ana ya confirmó 5
+
+        // El comprador dice que fueron 3: si se rechaza, la confirmación de Ana sigue.
+        await ProponerAjusteAsync(e, comprador, sol, cantidad: 3);
+        var rechazado = await ResponderAjusteAsync(e, duenio, sol, aceptar: false);
+        Assert.True(rechazado.ConfirmadaPorDuenio);
+
+        // Si se acepta, Ana tiene que confirmar de nuevo: lo que confirmó era de otra cantidad.
+        await ProponerAjusteAsync(e, comprador, sol, cantidad: 3);
+        var aceptado = await ResponderAjusteAsync(e, duenio, sol, aceptar: true);
+        Assert.False(aceptado.ConfirmadaPorDuenio);
+        Assert.False(aceptado.ConfirmadaPorSolicitante);
+        Assert.Equal(3, aceptado.Cantidad);
+    }
+
+    [Fact]
+    public async Task Las_reglas_de_quien_puede_proponer_y_responder_un_ajuste()
+    {
+        var (e, duenio, comprador, otro, _, sol) = await VentaAceptadaAsync("ajReglas");
+        using var _e = e;
+
+        // El comprador no cambia el precio por unidad.
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, comprador, sol, precio: 8_000));
+        // Un ajuste vacío, o igual al acuerdo, no vale.
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, duenio, sol));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, duenio, sol, cantidad: 5));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, duenio, sol, precio: Precio));
+        // Un tercero no existe para esta venta.
+        await Assert.ThrowsAsync<NoEncontradoException>(() => ProponerAjusteAsync(e, otro, sol, cantidad: 2));
+
+        await ProponerAjusteAsync(e, duenio, sol, cantidad: 4);
+        // Quien propuso no se responde a sí mismo ni propone otro mientras espera; sí puede retirarlo.
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ResponderAjusteAsync(e, duenio, sol, aceptar: true));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, duenio, sol, cantidad: 3));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => RetirarAjusteAsync(e, comprador, sol)); // solo quien lo propuso
+        Assert.False((await RetirarAjusteAsync(e, duenio, sol)).AjusteEnCurso);
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ResponderAjusteAsync(e, comprador, sol, aceptar: true)); // ya no hay ajuste
+    }
+
+    [Fact]
+    public async Task Con_una_entrega_confirmada_el_precio_ya_no_se_cambia_pero_las_unidades_si()
+    {
+        var (e, duenio, comprador, _, _, sol) = await VentaAceptadaAsync("ajTope");
+        using var _e = e;
+        await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ConfirmarEntregaAsync(comprador, sol));
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, duenio, sol, precio: 9_000));
+        Assert.True((await ProponerAjusteAsync(e, duenio, sol, cantidad: 4)).AjusteEnCurso);
+    }
+
+    [Fact]
+    public async Task Hay_como_maximo_tres_ajustes_por_venta()
+    {
+        var (e, duenio, comprador, _, _, sol) = await VentaAceptadaAsync("ajMax");
+        using var _e = e;
+        for (var i = 0; i < Solicitud.MaxAjustes; i++)
+        {
+            await ProponerAjusteAsync(e, comprador, sol, cantidad: 4 - i);
+            await ResponderAjusteAsync(e, duenio, sol, aceptar: i % 2 == 0); // aceptados y rechazados cuentan igual
+        }
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, comprador, sol, cantidad: 1));
+        Assert.Equal(0, (await SolicitudAsync(e, duenio, sol)).AjustesRestantes);
+    }
+
+    [Fact]
+    public async Task Solo_se_ajusta_una_venta_aceptada_de_una_publicacion_con_unidades()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, _) = await TresAsync(e, "ajSolo");
+        var unico = await PublicarVentaAsync(e, duenio, null, "Chaqueta nueva");
+        var conStock = await PublicarVentaAsync(e, duenio, 10, "Medias nuevas");
+        var solUnico = await PedirAsync(e, a, unico.Id);
+        var solStock = await PedirAsync(e, a, conStock.Id, cantidad: 3);
+
+        await AceptarAsync(e, duenio, solUnico.Id);
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, duenio, solUnico.Id, precio: 9_000)); // objeto único
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ProponerAjusteAsync(e, duenio, solStock.Id, cantidad: 2)); // todavía pendiente
+    }
+
+    [Fact]
+    public async Task Bajar_las_unidades_de_una_publicacion_agotada_la_devuelve_al_catalogo_y_avisa_a_quien_esperaba()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, b) = await TresAsync(e, "ajAgotada");
+        var pub = await PublicarVentaAsync(e, duenio, 5);
+        var solB = await PedirAsync(e, b, pub.Id, cantidad: 2); // pidió mientras había unidades
+        var solA = await PedirAsync(e, a, pub.Id, cantidad: 5);
+        await AceptarAsync(e, duenio, solA.Id); // se lleva las 5
+        Assert.Equal("Agotada", (await VerAsync(e, duenio, pub.Id)).Estado);
+        Assert.True((await SolicitudAsync(e, b, solB.Id)).EnEspera);
+
+        await ProponerAjusteAsync(e, a, solA.Id, cantidad: 3);
+        await ResponderAjusteAsync(e, duenio, solA.Id, aceptar: true);
+
+        var tras = await VerAsync(e, duenio, pub.Id);
+        Assert.Equal(("Disponible", 2, 3), (tras.Estado, tras.UnidadesDisponibles, tras.UnidadesApartadas));
+        Assert.Contains(pub.Id, await CatalogoAsync(e));
+        Assert.False((await SolicitudAsync(e, b, solB.Id)).EnEspera); // ya la puede aceptar
+    }
+
     // ---------- Entidad ----------
 
     private static Publicacion NuevaVenta(string titulo = "Camiseta de algodón", bool mercancia = true, int unidades = 10)
@@ -457,4 +669,51 @@ public class ExistenciasTests
         Assert.Throws<ReglaDeNegocioException>(() => p.FijarUnidades(3));
         Assert.Throws<ReglaDeNegocioException>(() => p.CambiarPrecio(5_000));
     }
+
+    private static Solicitud VentaAceptada(int cantidad = 5)
+    {
+        var s = new Solicitud(Guid.NewGuid(), Guid.NewGuid(), ModoTransaccion.Compra, "La quiero", precioPropuestoCop: 10_000, cantidad: cantidad);
+        s.Aceptar(esDuenio: true, DateTime.UtcNow);
+        return s;
+    }
+
+    [Fact]
+    public void Un_ajuste_no_cambia_nada_hasta_que_se_acepta_y_entonces_aplica_unidades_y_precio()
+    {
+        var s = VentaAceptada();
+        s.ProponerAjuste(esDuenio: true, cantidad: 4, precioUnitarioCop: 9_000);
+        Assert.Equal((5, 10_000m), (s.Cantidad, s.PrecioPropuestoCop));
+        Assert.True(s.TieneAjusteEnCurso);
+
+        s.AceptarAjuste(actorEsDuenio: false);
+        Assert.Equal((4, 9_000m), (s.Cantidad, s.PrecioPropuestoCop));
+        Assert.False(s.TieneAjusteEnCurso);
+        Assert.Equal(1, s.Ajustes);
+    }
+
+    [Fact]
+    public void Un_ajuste_con_el_mismo_precio_solo_cambia_las_unidades()
+    {
+        var s = VentaAceptada();
+        s.ProponerAjuste(esDuenio: true, cantidad: 3, precioUnitarioCop: 10_000);
+        Assert.Null(s.AjustePrecioCop);
+        s.AceptarAjuste(actorEsDuenio: false);
+        Assert.Equal((3, 10_000m), (s.Cantidad, s.PrecioPropuestoCop));
+    }
+
+    [Fact]
+    public void Un_ajuste_solo_cabe_en_una_venta_aceptada_y_con_montos_validos()
+    {
+        var pendiente = new Solicitud(Guid.NewGuid(), Guid.NewGuid(), ModoTransaccion.Compra, "La quiero", precioPropuestoCop: 10_000, cantidad: 5);
+        Assert.Throws<ReglaDeNegocioException>(() => pendiente.ProponerAjuste(true, 4, null));
+
+        var s = VentaAceptada();
+        Assert.Throws<ReglaDeNegocioException>(() => s.ProponerAjuste(true, 0, null));
+        Assert.Throws<ReglaDeNegocioException>(() => s.ProponerAjuste(true, 10_000, null));
+        Assert.Throws<ReglaDeNegocioException>(() => s.ProponerAjuste(true, 5, 0));
+        Assert.Throws<ReglaDeNegocioException>(() => s.ProponerAjuste(true, 5, 9_000.5m));
+        Assert.Throws<ReglaDeNegocioException>(() => s.ProponerAjuste(true, 5, 2_000_000_000));
+        Assert.Throws<ReglaDeNegocioException>(() => s.ProponerAjuste(false, 5, 9_000)); // el comprador no cambia el precio
+    }
 }
+

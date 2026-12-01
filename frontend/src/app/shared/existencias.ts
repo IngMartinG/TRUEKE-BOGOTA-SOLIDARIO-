@@ -1,4 +1,5 @@
 import type { PublicacionDto, SolicitudDto } from '../api/tipos';
+import { cop } from './pipes';
 
 /** Máximo de unidades de una publicación (el mismo del backend: Publicacion.MaxUnidades). */
 export const MAX_UNIDADES = 9_999;
@@ -33,6 +34,18 @@ export const resumenExistencias = (p: Pick<PublicacionDto, 'unidadesDisponibles'
 /** Texto del contador público de ventas ("12 unidades vendidas"); vacío si todavía no hay ninguna. */
 export const textoVendidas = (p: Pick<PublicacionDto, 'unidadesDisponibles' | 'unidadesVendidas'> | null | undefined): string =>
   conExistencias(p) && (p!.unidadesVendidas ?? 0) > 0 ? `${textoUnidades(p!.unidadesVendidas)} ${p!.unidadesVendidas === 1 ? 'vendida' : 'vendidas'}` : '';
+
+/** "3 unidades × $9.000 = $27.000". */
+export const textoVenta = (cantidad: number | null | undefined, porUnidad: number | null | undefined): string =>
+  `${textoUnidades(cantidad)} × ${cop(porUnidad)} = ${cop(totalVenta(porUnidad, cantidad))}`;
+
+/** Se puede proponer un ajuste a esta venta: aceptada, de una publicación con unidades, sin otro ajuste en curso y con intentos. */
+export const puedeAjustar = (s: SolicitudDto): boolean =>
+  !!s.publicacionConExistencias && s.estado === 'Aceptada' && !s.ajusteEnCurso && (s.ajustesRestantes ?? 0) > 0;
+
+/** Alguien ya confirmó la entrega: el precio por unidad ya no se puede cambiar (las unidades sí). */
+export const precioBloqueado = (s: Pick<SolicitudDto, 'confirmadaPorDuenio' | 'confirmadaPorSolicitante'>): boolean =>
+  !!s.confirmadaPorDuenio || !!s.confirmadaPorSolicitante;
 
 /**
  * El vendedor puede cambiar el precio de esta venta mientras se negocia: la solicitud es de una publicación con existencias, de

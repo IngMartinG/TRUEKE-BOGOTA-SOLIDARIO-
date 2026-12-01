@@ -1803,6 +1803,19 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("AjusteCantidad")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("AjustePrecioCop")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool?>("AjustePropuestoPorDuenio")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Ajustes")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Cantidad")
                         .HasColumnType("integer");
 

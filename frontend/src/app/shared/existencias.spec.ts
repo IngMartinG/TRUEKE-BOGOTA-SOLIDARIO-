@@ -1,5 +1,5 @@
 import type { PublicacionDto, SolicitudDto } from '../api/tipos';
-import { conExistencias, puedeActivarExistencias, puedeRebajar, resumenExistencias, textoUnidades, textoVendidas, totalVenta } from './existencias';
+import { conExistencias, precioBloqueado, puedeActivarExistencias, puedeAjustar, puedeRebajar, resumenExistencias, textoUnidades, textoVendidas, textoVenta, totalVenta } from './existencias';
 
 const venta = (p: Partial<PublicacionDto> = {}) =>
   ({ esMia: true, modo: 'Compra', esMercanciaNueva: true, condicion: 'Nuevo', estado: 'Disponible', interesados: 0, ...p }) as PublicacionDto;
@@ -58,5 +58,28 @@ describe('existencias', () => {
     expect(puedeRebajar({ ...s, meTocaResponder: false })).toBe(false);
     expect(puedeRebajar({ ...s, estado: 'Aceptada' })).toBe(false); // aceptada ya no se cambia en esta versión
     expect(puedeRebajar({ ...s, publicacionConExistencias: false })).toBe(false);
+  });
+});
+
+describe('ajuste de una venta aceptada', () => {
+  const aceptada = { estado: 'Aceptada', publicacionConExistencias: true, ajustesRestantes: 3, ajusteEnCurso: false } as SolicitudDto;
+
+  it('escribe la venta como unidades por precio igual al total', () => {
+    expect(textoVenta(3, 9_000)).toMatch(/^3 unidades × \$\s?9\.000 = \$\s?27\.000$/);
+    expect(textoVenta(1, 10_000)).toMatch(/^1 unidad × \$\s?10\.000 = \$\s?10\.000$/);
+  });
+
+  it('se puede ajustar una venta aceptada con unidades, sin otro ajuste en curso y con intentos', () => {
+    expect(puedeAjustar(aceptada)).toBe(true);
+    expect(puedeAjustar({ ...aceptada, ajusteEnCurso: true })).toBe(false);
+    expect(puedeAjustar({ ...aceptada, ajustesRestantes: 0 })).toBe(false);
+    expect(puedeAjustar({ ...aceptada, estado: 'Pendiente' })).toBe(false);
+    expect(puedeAjustar({ ...aceptada, publicacionConExistencias: false })).toBe(false);
+  });
+
+  it('el precio se bloquea cuando alguna de las partes ya confirmó la entrega', () => {
+    expect(precioBloqueado({})).toBe(false);
+    expect(precioBloqueado({ confirmadaPorDuenio: true })).toBe(true);
+    expect(precioBloqueado({ confirmadaPorSolicitante: true })).toBe(true);
   });
 });

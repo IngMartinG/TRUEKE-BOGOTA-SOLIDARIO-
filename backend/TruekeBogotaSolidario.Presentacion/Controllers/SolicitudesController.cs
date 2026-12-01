@@ -45,6 +45,24 @@ public sealed class SolicitudesController : ControllerBase
     public async Task<ActionResult<SolicitudDto>> Contraoferta(Guid id, [FromBody] ContraofertaRequest r)
         => Ok(await _solicitudes.ContraofertarAsync(User.IdActual(), id, r));
 
+    /// <summary>
+    /// Una parte propone ajustar las unidades (o, el vendedor, el precio por unidad) de una venta ya aceptada de una publicación con
+    /// existencias. La otra decide; hasta entonces no se puede confirmar la entrega. Máximo 3 ajustes por solicitud.
+    /// </summary>
+    [HttpPost("{id:guid}/ajuste"), EnableRateLimiting(Politicas.LimiteEscritura)]
+    public async Task<ActionResult<SolicitudDto>> ProponerAjuste(Guid id, [FromBody] AjusteRequest r)
+        => Ok(await _solicitudes.ProponerAjusteAsync(User.IdActual(), id, r));
+
+    /// <summary>Quien NO propuso el ajuste lo acepta (se aplica y se borran las confirmaciones de entrega) o lo rechaza.</summary>
+    [HttpPost("{id:guid}/ajuste/responder"), EnableRateLimiting(Politicas.LimiteEscritura)]
+    public async Task<ActionResult<SolicitudDto>> ResponderAjuste(Guid id, [FromBody] ResponderAjusteRequest r)
+        => Ok(await _solicitudes.ResponderAjusteAsync(User.IdActual(), id, r.Aceptar));
+
+    /// <summary>Quien propuso el ajuste lo retira antes de que le respondan.</summary>
+    [HttpPost("{id:guid}/ajuste/retirar"), EnableRateLimiting(Politicas.LimiteEscritura)]
+    public async Task<ActionResult<SolicitudDto>> RetirarAjuste(Guid id)
+        => Ok(await _solicitudes.RetirarAjusteAsync(User.IdActual(), id));
+
     [HttpPost("{id:guid}/rechazar")]
     public async Task<IActionResult> Rechazar(Guid id, [FromBody] RechazarSolicitudRequest? r)
     {

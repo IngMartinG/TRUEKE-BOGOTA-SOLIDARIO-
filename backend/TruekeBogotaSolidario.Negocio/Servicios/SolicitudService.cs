@@ -53,6 +53,15 @@ public interface ISolicitudService
     /// Pasa el turno a la otra parte; máximo <see cref="Solicitud.MaxContraofertas"/> por solicitud.
     /// </summary>
     Task<SolicitudDto> ContraofertarAsync(Guid actorId, Guid solicitudId, ContraofertaRequest r);
+    /// <summary>
+    /// Una parte propone cambiar las unidades (o, el vendedor, el precio por unidad) de una venta ya aceptada de una publicación
+    /// con existencias. La otra parte decide; hasta entonces no se puede confirmar la entrega. Máximo 3 ajustes por solicitud.
+    /// </summary>
+    Task<SolicitudDto> ProponerAjusteAsync(Guid actorId, Guid solicitudId, AjusteRequest r);
+    /// <summary>Quien NO propuso el ajuste lo acepta (se aplica) o lo rechaza (todo sigue igual).</summary>
+    Task<SolicitudDto> ResponderAjusteAsync(Guid actorId, Guid solicitudId, bool aceptar);
+    /// <summary>Quien propuso el ajuste lo retira antes de que le respondan.</summary>
+    Task<SolicitudDto> RetirarAjusteAsync(Guid actorId, Guid solicitudId);
 }
 
 /// <summary>Avisos que se envían DESPUÉS de guardar (si el guardado falla, nadie recibe un aviso falso).</summary>
@@ -304,6 +313,98 @@ public sealed class SolicitudService : ISolicitudService
         await NotificarAsync(otra, TiposNotificacion.SolicitudContraoferta,
             $"Contraoferta por \"{pub.Titulo}\": {Mapeos.NombrePublico(actor.NombreCompleto)} {resumen}. Acéptala, contraoferta o retírate"
             + (restantes > 0 ? "." : " (ya no quedan más contraofertas)."), s.Id);
+        return await UnaAsync(actorId, s);
+    }
+
+    // ---------------- Ajuste de la venta aceptada ----------------
+    /// <summary>"3 unidades a $9.000 c/u = $27.000" (o solo las unidades si no hay precio).</summary>
+    private static string TextoAjuste(int cantidad, decimal? unitario)
+        => unitario is { } p ? $"{UnidadesEnTexto(cantidad)} a {Cop(p)} c/u = {Cop(p * cantidad)}" : UnidadesEnTexto(cantidad);
+
+    private static string UnidadesEnTexto(int n) => $"{n} {(n == 1 ? "unidad" : "unidades")}";
+
+    private async Task<(Solicitud S, Publicacion Pub, bool EsDuenio)> CargarAjusteAsync(Guid actorId, Guid solicitudId)
+    {
+        var s = await CargarComoParticipanteAsync(actorId, solicitudId);
+        var pub = s.Publicacion!;
+        var esDuenio = pub.PropietarioId == actorId;
+        Guardas.ExigirCuentaCompleta(esDuenio ? pub.Propietario! : s.Solicitante!, Ahora);
+        if (!pub.TieneExistencias) throw new ReglaDeNegocioException("Solo se ajusta una venta de una publicación con unidades.");
+        return (s, pub, esDuenio);
+    }
+
+    public async Task<SolicitudDto> ProponerAjusteAsync(Guid actorId, Guid solicitudId, AjusteRequest r)
+    {
+        var (s, pub, esDuenio) = await CargarAjusteAsync(actorId, solicitudId);
+        if (r.Cantidad is null && r.PrecioPropuestoCop is null) throw new ReglaDeNegocioException("Indica las unidades o el precio por unidad.");
+        var cantidad = r.Cantidad ?? s.Cantidad;
+        // Subir las unidades exige que haya libres: se vuelve a comprobar al aceptar.
+        if (cantidad > s.Cantidad && cantidad - s.Cantidad > pub.UnidadesDisponibles)
+            throw new ReglaDeNegocioException($"Solo quedan {pub.UnidadesDisponibles} unidades libres: la venta puede subir hasta {s.Cantidad + pub.UnidadesDisponibles}.");
+        s.ProponerAjuste(esDuenio, cantidad, r.PrecioPropuestoCop);
+        await _uow.GuardarCambiosAsync();
+
+        var otra = esDuenio ? s.SolicitanteId : pub.PropietarioId;
+        var autor = Mapeos.NombrePublico((esDuenio ? pub.Propietario! : s.Solicitante!).NombreCompleto);
+        await NotificarAsync(otra, TiposNotificacion.SolicitudAjuste,
+            $"{autor} propone ajustar la venta de \"{pub.Titulo}\": {TextoAjuste(cantidad, s.AjustePrecioCop ?? s.PrecioPropuestoCop)} (antes {TextoAjuste(s.Cantidad, s.PrecioPropuestoCop)}). "
+            + "Acéptalo o recházalo; hasta que respondas no se puede confirmar la entrega.", s.Id);
+        return await UnaAsync(actorId, s);
+    }
+
+    public async Task<SolicitudDto> ResponderAjusteAsync(Guid actorId, Guid solicitudId, bool aceptar)
+    {
+        var (s, pub, esDuenio) = await CargarAjusteAsync(actorId, solicitudId);
+        if (!s.TieneAjusteEnCurso) throw new ReglaDeNegocioException("No hay un ajuste esperando respuesta.");
+        // Antes de tocar las unidades: quien propuso no se responde a sí mismo.
+        if (s.AjustePropuestoPorDuenio == esDuenio)
+            throw new ReglaDeNegocioException("Tu propuesta espera la respuesta de la otra persona. Puedes retirarla.");
+        var propone = s.AjustePropuestoPorDuenio == true ? pub.PropietarioId : s.SolicitanteId;
+        var avisos = new AvisosDiferidos();
+        string resultado;
+        if (!aceptar)
+        {
+            s.RechazarAjuste(esDuenio);
+            resultado = "rechazó el ajuste: la venta sigue como estaba";
+        }
+        else
+        {
+            var nuevas = s.AjusteCantidad!.Value;
+            var diferencia = nuevas - s.Cantidad;
+            if (diferencia > 0)
+            {
+                if (pub.Estado != EstadoPublicacionEnum.Disponible || diferencia > pub.UnidadesDisponibles)
+                    throw new ReglaDeNegocioException($"Ya no quedan tantas unidades libres (quedan {pub.UnidadesDisponibles}): rechaza el ajuste o pide otro con menos unidades.");
+                pub.ApartarUnidades(diferencia);
+                // Si se llevó las últimas, las demás solicitudes pendientes esperan (igual que al aceptar una venta).
+                if (pub.Estado == EstadoPublicacionEnum.Agotada) await PonerEnEsperaAsync(pub, exceptoId: s.Id, avisos);
+            }
+            else if (diferencia < 0)
+            {
+                var estabaAgotada = pub.Estado == EstadoPublicacionEnum.Agotada;
+                pub.DevolverUnidades(-diferencia);
+                if (estabaAgotada) await AgregarAvisosListaDeEsperaAsync(pub, avisos);
+            }
+            var texto = TextoAjuste(nuevas, s.AjustePrecioCop ?? s.PrecioPropuestoCop);
+            s.AceptarAjuste(esDuenio);
+            resultado = $"aceptó el ajuste: la venta queda en {texto}. Confirmen la entrega de nuevo cuando ocurra";
+        }
+        await _uow.GuardarCambiosAsync();
+
+        var quien = Mapeos.NombrePublico((esDuenio ? pub.Propietario! : s.Solicitante!).NombreCompleto);
+        await NotificarAsync(propone, TiposNotificacion.SolicitudAjusteRespondido, $"{quien} {resultado} (\"{pub.Titulo}\").", s.Id);
+        await avisos.EnviarAsync(_notificador);
+        return await UnaAsync(actorId, s);
+    }
+
+    public async Task<SolicitudDto> RetirarAjusteAsync(Guid actorId, Guid solicitudId)
+    {
+        var (s, pub, esDuenio) = await CargarAjusteAsync(actorId, solicitudId);
+        s.RetirarAjuste(esDuenio);
+        await _uow.GuardarCambiosAsync();
+        var otra = esDuenio ? s.SolicitanteId : pub.PropietarioId;
+        var autor = Mapeos.NombrePublico((esDuenio ? pub.Propietario! : s.Solicitante!).NombreCompleto);
+        await NotificarAsync(otra, TiposNotificacion.SolicitudAjusteRespondido, $"{autor} retiró el ajuste de la venta de \"{pub.Titulo}\": sigue como estaba.", s.Id);
         return await UnaAsync(actorId, s);
     }
 
@@ -855,6 +956,8 @@ public sealed class SolicitudService : ISolicitudService
             pub.Modo == ModoTransaccion.Compra ? pub.PrecioReferenciaCop : null, s.PrecioPropuestoCop,
             MeTocaResponder: s.Estado == EstadoSolicitud.Pendiente && s.TurnoDuenio == soyDuenio, s.Contraofertas,
             Math.Max(0, Solicitud.MaxContraofertas - s.Contraofertas), pub.Modo == ModoTransaccion.Compra && pub.AceptaTrueke, evidencias,
-            s.ComplementoCop, s.ComplementoLoPagaSolicitante, s.Cantidad, pub.TieneExistencias);
+            s.ComplementoCop, s.ComplementoLoPagaSolicitante, s.Cantidad, pub.TieneExistencias,
+            s.TieneAjusteEnCurso, s.AjusteCantidad, s.AjustePrecioCop, s.TieneAjusteEnCurso && s.AjustePropuestoPorDuenio == soyDuenio,
+            Math.Max(0, Solicitud.MaxAjustes - s.Ajustes));
     }
 }

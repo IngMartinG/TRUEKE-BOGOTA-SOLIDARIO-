@@ -210,3 +210,96 @@ test('rebaja por cantidad: el vendedor cambia el precio de esta venta, el compra
     await expect(beto.page.locator('[data-existencias]')).toContainText('Quedan 10 unidades');
   });
 });
+
+test('ajustar una venta aceptada: el comprador baja las unidades, el vendedor baja el precio y se vende solo lo acordado', async ({ browser, contextOptions, viewport, userAgent, isMobile, hasTouch }) => {
+  const dispositivo = { ...contextOptions, viewport, userAgent, isMobile, hasTouch };
+  const titulo = `Medias E2E ${randomBytes(3).toString('hex')}`;
+  const ana = await persona(browser, 'Ana', dispositivo);
+  const beto = await persona(browser, 'Beto', dispositivo);
+  await registrarVendedor(ana.page.request, ana.cuenta);
+  const id = await publicarConUnidades(ana.page.request, ana.cuenta, titulo, 20);
+  const tarjetaDe = (p: Page) => p.locator('app-tarjeta-solicitud', { hasText: titulo });
+
+  await test.step('Beto pide 5 y Ana acepta', async () => {
+    await beto.page.goto(`/publicacion/${id}`);
+    await beto.page.getByRole('button', { name: 'Quiero comprarlo' }).click();
+    const dialogo = beto.page.getByRole('dialog');
+    await dialogo.getByLabel('¿Cuántas unidades quieres?').fill('5');
+    await dialogo.getByLabel('Tu mensaje').fill('Quiero cinco pares.');
+    await dialogo.getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(beto.page).toHaveURL(/\/intercambios/);
+
+    await ana.page.goto('/intercambios');
+    await tarjetaDe(ana.page).getByRole('button', { name: /^Aceptar por \$\s?50\.000$/ }).click();
+    await ana.page.getByRole('dialog').getByRole('button', { name: /^Aceptar por \$\s?50\.000$/ }).click();
+    await expect(tarjetaDe(ana.page).getByRole('link', { name: 'Abrir chat' })).toBeVisible();
+  });
+
+  await test.step('al entregar solo 3, Beto propone ajustar las unidades y no puede cambiar el precio', async () => {
+    await beto.page.goto('/intercambios?tab=enviadas');
+    const tarjeta = tarjetaDe(beto.page);
+    await expect(tarjeta.locator('[data-ayuda-ajuste]')).toBeVisible();
+    await tarjeta.getByRole('button', { name: 'Ajustar la venta' }).click();
+    const dialogo = beto.page.getByRole('dialog');
+    await expect(dialogo.locator('#precio-ajuste')).toHaveCount(0);
+    await expect(dialogo.locator('[data-precio-fijo]')).toContainText('Solo el vendedor cambia el precio por unidad');
+    await dialogo.getByLabel('Unidades', { exact: true }).fill('3');
+    await expect(dialogo.locator('[data-total-ajuste]')).toContainText(/3 × \$\s?10\.000 = \$\s?30\.000/);
+    await dialogo.getByRole('button', { name: 'Enviar ajuste' }).click();
+    await expect(beto.page.getByRole('status').filter({ hasText: 'Ajuste enviado' })).toBeVisible();
+
+    // Mientras espera, la venta sigue como estaba y no se puede confirmar la entrega.
+    await expect(tarjeta.locator('[data-ajuste]')).toContainText('Propusiste ajustar la venta');
+    await expect(tarjeta.getByRole('button', { name: 'Retirar mi ajuste' })).toBeVisible();
+    await expect(tarjeta.getByRole('button', { name: 'Confirmar entrega' })).toHaveCount(0);
+    await expect(tarjeta.locator('[data-venta-unidades]')).toContainText(/5 unidades × \$\s?10\.000 = \$\s?50\.000/);
+  });
+
+  await test.step('Ana lo acepta: la venta queda en 3 unidades y las 2 sobrantes vuelven a estar libres', async () => {
+    await ana.page.goto('/intercambios');
+    const tarjeta = tarjetaDe(ana.page);
+    await expect(tarjeta.locator('[data-ajuste]')).toContainText('propone ajustar la venta');
+    await expect(tarjeta.getByRole('button', { name: 'Confirmar entrega' })).toHaveCount(0);
+    await tarjeta.getByRole('button', { name: 'Aceptar ajuste' }).click();
+    await ana.page.getByRole('dialog').getByRole('button', { name: 'Aceptar ajuste' }).click();
+    await expect(ana.page.getByRole('status').filter({ hasText: 'Ajuste aceptado' })).toBeVisible();
+    await expect(tarjeta.locator('[data-venta-unidades]')).toContainText(/3 unidades × \$\s?10\.000 = \$\s?30\.000/);
+
+    await beto.page.goto(`/publicacion/${id}`);
+    await expect(beto.page.locator('[data-existencias]')).toContainText('Quedan 17 unidades');
+  });
+
+  await test.step('Ana baja el precio a $9.000 por unidad y Beto lo acepta', async () => {
+    const tarjeta = tarjetaDe(ana.page);
+    await tarjeta.getByRole('button', { name: 'Ajustar la venta' }).click();
+    const dialogo = ana.page.getByRole('dialog');
+    await dialogo.getByLabel('Precio por unidad').fill('9000');
+    await expect(dialogo.locator('[data-total-ajuste]')).toContainText(/3 × \$\s?9\.000 = \$\s?27\.000/);
+    await dialogo.getByRole('button', { name: 'Enviar ajuste' }).click();
+    await expect(ana.page.getByRole('status').filter({ hasText: 'Ajuste enviado' })).toBeVisible();
+
+    await beto.page.goto('/intercambios?tab=enviadas');
+    const suya = tarjetaDe(beto.page);
+    await expect(suya.locator('[data-ajuste]')).toContainText(/3 unidades × \$\s?9\.000 = \$\s?27\.000/);
+    await suya.getByRole('button', { name: 'Aceptar ajuste' }).click();
+    await beto.page.getByRole('dialog').getByRole('button', { name: 'Aceptar ajuste' }).click();
+    await expect(suya.locator('[data-venta-unidades]')).toContainText(/3 unidades × \$\s?9\.000 = \$\s?27\.000/);
+  });
+
+  await test.step('las dos partes confirman de nuevo y el contador suma solo las 3 acordadas', async () => {
+    await ana.page.goto('/intercambios');
+    await tarjetaDe(ana.page).getByRole('button', { name: 'Confirmar entrega' }).click();
+    await expect(ana.page.getByRole('dialog')).toContainText('las 3 unidades');
+    await ana.page.getByRole('dialog').getByRole('button', { name: 'Sí, confirmar entrega' }).click();
+    await expect(ana.page.getByRole('status').filter({ hasText: 'Entrega confirmada' })).toBeVisible();
+
+    await beto.page.goto('/intercambios?tab=enviadas');
+    await tarjetaDe(beto.page).getByRole('button', { name: 'Confirmar entrega' }).click();
+    await beto.page.getByRole('dialog').getByRole('button', { name: 'Sí, confirmar entrega' }).click();
+    await expect(tarjetaDe(beto.page).getByRole('button', { name: 'Calificar' })).toBeVisible();
+
+    await beto.page.goto(`/publicacion/${id}`);
+    await expect(beto.page.locator('[data-vendidas]')).toContainText('3 unidades vendidas');
+    await expect(beto.page.locator('[data-existencias]')).toContainText('Quedan 17 unidades');
+  });
+});

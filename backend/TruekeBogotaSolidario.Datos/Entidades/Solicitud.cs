@@ -64,6 +64,93 @@ public class Solicitud
     public decimal? PrecioPropuestoCop { get; private set; }
     /// <summary>Unidades de la propuesta vigente. Es 1 salvo en una publicación con existencias.</summary>
     public int Cantidad { get; private set; } = 1;
+
+    // ---------------- Ajuste de la venta aceptada (publicaciones con existencias) ----------------
+    /// <summary>Ajustes que se pueden proponer entre las dos partes sobre una venta aceptada.</summary>
+    public const int MaxAjustes = 3;
+    /// <summary>Unidades que propone el ajuste en curso (el total nuevo, no la diferencia).</summary>
+    public int? AjusteCantidad { get; private set; }
+    /// <summary>Precio por unidad que propone el ajuste en curso (null = el mismo). Solo lo propone el vendedor.</summary>
+    public decimal? AjustePrecioCop { get; private set; }
+    /// <summary>Quién propuso el ajuste en curso: true = el dueño, false = quien compra, null = no hay ajuste en curso.</summary>
+    public bool? AjustePropuestoPorDuenio { get; private set; }
+    /// <summary>Ajustes propuestos hasta ahora (cuentan los rechazados y los retirados).</summary>
+    public int Ajustes { get; private set; }
+    public bool TieneAjusteEnCurso => AjustePropuestoPorDuenio is not null;
+    public bool HayEntregaConfirmada => ConfirmadaPorDuenioUtc is not null || ConfirmadaPorSolicitanteUtc is not null;
+
+    /// <summary>
+    /// Propone cambiar las unidades (cualquiera de las dos partes) y/o el precio por unidad (solo el vendedor, y solo mientras
+    /// nadie haya confirmado la entrega) de una venta ya aceptada. La otra parte debe aceptarlo; hasta entonces nada cambia.
+    /// </summary>
+    /// <param name="cantidad">El total de unidades que quedaría (no la diferencia).</param>
+    /// <param name="precioUnitarioCop">El precio por unidad que quedaría (null = el mismo).</param>
+    public void ProponerAjuste(bool esDuenio, int cantidad, decimal? precioUnitarioCop)
+    {
+        if (Estado != EstadoSolicitud.Aceptada) throw new ReglaDeNegocioException("Solo se ajusta una venta aceptada.");
+        if (TieneAjusteEnCurso) throw new ReglaDeNegocioException("Ya hay un ajuste esperando respuesta.");
+        if (Ajustes >= MaxAjustes) throw new ReglaDeNegocioException($"Ya hicieron {MaxAjustes} ajustes: confirmen la entrega o indiquen que no se concretó.");
+        if (cantidad < 1 || cantidad > Publicacion.MaxUnidades)
+            throw new ReglaDeNegocioException($"Las unidades deben estar entre 1 y {Publicacion.MaxUnidades:N0}.");
+        if (precioUnitarioCop is { } precio)
+        {
+            if (!esDuenio) throw new ReglaDeNegocioException("Solo el vendedor cambia el precio por unidad.");
+            if (Modo != ModoTransaccion.Compra) throw new ReglaDeNegocioException("Solo una compra tiene precio.");
+            if (HayEntregaConfirmada) throw new ReglaDeNegocioException("El precio ya no se puede cambiar: alguien confirmó la entrega.");
+            if (precio <= 0 || precio > MaxComplementoCop || precio != decimal.Truncate(precio))
+                throw new ReglaDeNegocioException("El precio por unidad debe ser un monto entero en pesos, mayor que cero y hasta $1.000.000.000.");
+            if (precio == PrecioPropuestoCop) precioUnitarioCop = null; // el mismo precio no es un cambio
+        }
+        if (cantidad == Cantidad && precioUnitarioCop is null)
+            throw new ReglaDeNegocioException("Ese es el mismo acuerdo: cambia las unidades o el precio.");
+        AjusteCantidad = cantidad;
+        AjustePrecioCop = precioUnitarioCop;
+        AjustePropuestoPorDuenio = esDuenio;
+        Ajustes++;
+    }
+
+    /// <summary>
+    /// Acepta el ajuste en curso quien NO lo propuso. Aplica las unidades y el precio nuevos y borra las confirmaciones de
+    /// entrega (la entrega que confirmaron era de otra cantidad o de otro precio: se confirma de nuevo).
+    /// </summary>
+    public void AceptarAjuste(bool actorEsDuenio)
+    {
+        ExigirAjusteDeLaOtraParte(actorEsDuenio);
+        Cantidad = AjusteCantidad!.Value;
+        if (AjustePrecioCop is { } precio) PrecioPropuestoCop = precio;
+        ConfirmadaPorDuenioUtc = null;
+        ConfirmadaPorSolicitanteUtc = null;
+        LimpiarAjuste();
+    }
+
+    /// <summary>Quien debe responder lo rechaza: todo sigue como estaba (también las confirmaciones).</summary>
+    public void RechazarAjuste(bool actorEsDuenio)
+    {
+        ExigirAjusteDeLaOtraParte(actorEsDuenio);
+        LimpiarAjuste();
+    }
+
+    /// <summary>Quien lo propuso lo retira antes de que le respondan.</summary>
+    public void RetirarAjuste(bool actorEsDuenio)
+    {
+        if (!TieneAjusteEnCurso) throw new ReglaDeNegocioException("No hay un ajuste esperando respuesta.");
+        if (AjustePropuestoPorDuenio != actorEsDuenio) throw new ReglaDeNegocioException("Solo quien propuso el ajuste lo puede retirar.");
+        LimpiarAjuste();
+    }
+
+    private void ExigirAjusteDeLaOtraParte(bool actorEsDuenio)
+    {
+        if (!TieneAjusteEnCurso) throw new ReglaDeNegocioException("No hay un ajuste esperando respuesta.");
+        if (AjustePropuestoPorDuenio == actorEsDuenio)
+            throw new ReglaDeNegocioException("Tu propuesta espera la respuesta de la otra persona. Puedes retirarla.");
+    }
+
+    private void LimpiarAjuste()
+    {
+        AjusteCantidad = null;
+        AjustePrecioCop = null;
+        AjustePropuestoPorDuenio = null;
+    }
     /// <summary>
     /// Trueke: dinero que se suma a los objetos de la propuesta vigente para completar el valor (null = sin dinero). Es solo un dato
     /// de la negociación: las partes se lo pagan entre ellas, la plataforma no lo recibe, no lo custodia ni lo verifica.
@@ -189,6 +276,8 @@ public class Solicitud
     public bool ConfirmarEntrega(bool esDuenio, DateTime ahoraUtc)
     {
         if (Estado != EstadoSolicitud.Aceptada) throw new ReglaDeNegocioException("Solo se confirma la entrega de una solicitud aceptada.");
+        if (TieneAjusteEnCurso)
+            throw new ReglaDeNegocioException("Hay un ajuste de la venta esperando respuesta: respóndelo antes de confirmar la entrega.");
         if (esDuenio)
         {
             if (ConfirmadaPorDuenioUtc is not null) throw new ReglaDeNegocioException("Ya confirmaste la entrega.");
