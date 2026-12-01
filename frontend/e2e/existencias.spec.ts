@@ -150,10 +150,14 @@ test('vender varias unidades: se publica con la opción visible, se compran 5, s
     await expect(fila.locator('[data-existencias]')).toContainText(/5 vendidas/);
     await fila.getByRole('button', { name: 'Unidades y precio' }).click();
     const dialogo = ana.page.getByRole('dialog');
-    await dialogo.getByLabel('Unidades disponibles ahora').fill('40');
+    // Sin identidad verificada el tope es de 20 unidades en venta: 21 se rechaza y el diálogo explica por qué.
+    await dialogo.getByLabel('Unidades disponibles ahora').fill('21');
+    await dialogo.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(dialogo.getByRole('alert')).toContainText('más de 20 unidades');
+    await dialogo.getByLabel('Unidades disponibles ahora').fill('18');
     await dialogo.getByRole('button', { name: 'Guardar cambios' }).click();
     await expect(ana.page.getByRole('status').filter({ hasText: 'Cambios guardados' })).toBeVisible();
-    await expect(fila.locator('[data-existencias]')).toContainText(/40 disponibles/);
+    await expect(fila.locator('[data-existencias]')).toContainText(/18 disponibles/);
   });
 });
 
