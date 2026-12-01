@@ -168,7 +168,7 @@ public sealed class DatosPersonalesService : IDatosPersonalesService
             if (s.Estado == EstadoSolicitud.Aceptada)
             {
                 s.MarcarNoConcretada("Una de las partes eliminó su cuenta.", ahora);
-                s.Publicacion!.VolverADisponible();
+                s.Publicacion!.SoltarReserva(s.Cantidad);
                 var otra = s.SolicitanteId == actorId ? s.Publicacion.PropietarioId : s.SolicitanteId;
                 avisos.Add((otra, TiposNotificacion.IntercambioNoConcretado, $"El intercambio de \"{s.Publicacion.Titulo}\" se canceló: la otra persona eliminó su cuenta.", s.Id));
             }

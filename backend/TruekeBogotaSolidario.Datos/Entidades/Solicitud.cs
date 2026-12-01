@@ -27,8 +27,9 @@ public class Solicitud
     /// <param name="precioPropuestoCop">Compra: precio que propone quien solicita (opcional; sin él, vale el publicado).</param>
     /// <param name="complementoCop">Trueke: dinero que se suma a los objetos para completar el valor (opcional; se paga entre las partes).</param>
     /// <param name="complementoLoPagaSolicitante">Con complemento: true si lo paga quien solicita, false si lo paga el dueño.</param>
+    /// <param name="cantidad">Unidades que se piden (más de una solo en una publicación con existencias).</param>
     public Solicitud(Guid publicacionId, Guid solicitanteId, ModoTransaccion modo, string mensaje, IReadOnlyList<Guid>? ofrecidas = null,
-        decimal? precioPropuestoCop = null, decimal? complementoCop = null, bool? complementoLoPagaSolicitante = null)
+        decimal? precioPropuestoCop = null, decimal? complementoCop = null, bool? complementoLoPagaSolicitante = null, int cantidad = 1)
     {
         mensaje = (mensaje ?? "").Trim();
         if (mensaje.Length is < 1 or > 500) throw new ReglaDeNegocioException("El mensaje es obligatorio (máximo 500 caracteres).");
@@ -39,7 +40,7 @@ public class Solicitud
         FechaSolicitud = DateTime.UtcNow;
         Estado = EstadoSolicitud.Pendiente;
         TurnoDuenio = true;
-        PonerPropuesta(modo, ofrecidas ?? Array.Empty<Guid>(), precioPropuestoCop, complementoCop, complementoLoPagaSolicitante);
+        PonerPropuesta(modo, ofrecidas ?? Array.Empty<Guid>(), precioPropuestoCop, complementoCop, complementoLoPagaSolicitante, cantidad);
     }
 
     public Guid Id { get; private set; }
@@ -55,8 +56,14 @@ public class Solicitud
     /// también se intercambian; si no se concreta, vuelven al catálogo.
     /// </summary>
     public IReadOnlyList<SolicitudObjeto> Ofrecidas => _ofrecidas;
-    /// <summary>Compra: precio de la propuesta vigente (null = el publicado). Se paga en persona, como el publicado.</summary>
+    /// <summary>
+    /// Compra: precio de la propuesta vigente (null = el publicado). Se paga en persona, como el publicado. En una publicación con
+    /// existencias es el precio POR UNIDAD y nunca es null: se guarda el de la publicación al pedir, para que cambiarlo después no
+    /// altere una propuesta ni un acuerdo.
+    /// </summary>
     public decimal? PrecioPropuestoCop { get; private set; }
+    /// <summary>Unidades de la propuesta vigente. Es 1 salvo en una publicación con existencias.</summary>
+    public int Cantidad { get; private set; } = 1;
     /// <summary>
     /// Trueke: dinero que se suma a los objetos de la propuesta vigente para completar el valor (null = sin dinero). Es solo un dato
     /// de la negociación: las partes se lo pagan entre ellas, la plataforma no lo recibe, no lo custodia ni lo verifica.
@@ -96,14 +103,15 @@ public class Solicitud
     }
 
     /// <summary>Reemplaza la propuesta vigente y pasa el turno a la otra parte.</summary>
+    /// <param name="cantidad">Unidades de la nueva propuesta (null = las mismas).</param>
     public void Contraofertar(bool esDuenio, ModoTransaccion modo, IReadOnlyList<Guid> ofrecidas, decimal? precioPropuestoCop,
-        decimal? complementoCop = null, bool? complementoLoPagaSolicitante = null)
+        decimal? complementoCop = null, bool? complementoLoPagaSolicitante = null, int? cantidad = null)
     {
         ExigirPendiente();
         ExigirTurno(esDuenio);
         if (Contraofertas >= MaxContraofertas)
             throw new ReglaDeNegocioException($"Ya hicieron {MaxContraofertas} contraofertas: acepta la propuesta o retírate.");
-        PonerPropuesta(modo, ofrecidas, precioPropuestoCop, complementoCop, complementoLoPagaSolicitante);
+        PonerPropuesta(modo, ofrecidas, precioPropuestoCop, complementoCop, complementoLoPagaSolicitante, cantidad ?? Cantidad);
         TurnoDuenio = !esDuenio;
         Contraofertas++;
     }
@@ -113,9 +121,11 @@ public class Solicitud
     /// (Donación). El complemento exige al menos un objeto: sin objetos sería una compra.
     /// </summary>
     private void PonerPropuesta(ModoTransaccion modo, IReadOnlyList<Guid> ofrecidas, decimal? precioPropuestoCop,
-        decimal? complementoCop, bool? complementoLoPagaSolicitante)
+        decimal? complementoCop, bool? complementoLoPagaSolicitante, int cantidad)
     {
         if (!Enum.IsDefined(modo)) throw new ReglaDeNegocioException("Modo de transacción no válido.");
+        if (cantidad < 1 || cantidad > Publicacion.MaxUnidades)
+            throw new ReglaDeNegocioException($"Las unidades deben estar entre 1 y {Publicacion.MaxUnidades:N0}.");
         if (precioPropuestoCop is not null && modo != ModoTransaccion.Compra) throw new ReglaDeNegocioException("Solo en una compra se propone un precio.");
         if (ofrecidas.Count > 0 && modo != ModoTransaccion.Trueke) throw new ReglaDeNegocioException("Solo en un trueke se ofrecen objetos a cambio.");
         if (complementoCop is null)
@@ -132,6 +142,7 @@ public class Solicitud
         }
         PonerOfrecidas(ofrecidas);
         PrecioPropuestoCop = precioPropuestoCop;
+        Cantidad = cantidad;
         ComplementoCop = complementoCop;
         ComplementoLoPagaSolicitante = complementoCop is null ? null : complementoLoPagaSolicitante;
         Modo = modo;

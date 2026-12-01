@@ -112,6 +112,8 @@ public interface IPublicacionRepository
     Task<int> ContarActivasPorUsuarioAsync(Guid usuarioId);
     /// <summary>Publicaciones de venta (modo Compra) disponibles o en negociación del usuario, sin contar <paramref name="excepto"/>.</summary>
     Task<int> ContarVentasActivasAsync(Guid usuarioId, Guid? excepto = null);
+    /// <summary>Unidades en venta de la cuenta: un objeto único cuenta 1; con existencias, las libres más las apartadas.</summary>
+    Task<int> ContarUnidadesEnVentaAsync(Guid usuarioId, Guid? excepto = null);
     /// <summary>Destacadas vigentes y visibles, en orden aleatorio (vitrina del catálogo).</summary>
     Task<IReadOnlyList<Publicacion>> ListarDestacadasAsync(string? departamentoCodigo, string? municipioCodigo, int? categoriaId, int maximo, DateTime ahoraUtc);
     /// <summary>Disponibles o en negociación del usuario, CON tracking (para cancelarlas).</summary>

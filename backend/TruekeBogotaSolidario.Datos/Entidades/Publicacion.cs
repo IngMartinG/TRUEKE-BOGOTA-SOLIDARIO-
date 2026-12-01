@@ -57,6 +57,15 @@ public class Publicacion
     /// Solo puede ser true con <see cref="CondicionProducto.Nuevo"/>: no es segunda mano.
     /// </summary>
     public bool EsMercanciaNueva { get; private set; }
+    /// <summary>
+    /// Existencias: unidades libres de una venta de mercancía nueva (null = objeto único, que se cierra al venderse). Con
+    /// existencias, la publicación sigue en el catálogo mientras queden unidades y cada venta aceptada aparta las suyas.
+    /// </summary>
+    public int? UnidadesDisponibles { get; private set; }
+    /// <summary>Unidades de ventas aceptadas que aún no se entregan (no están libres ni vendidas).</summary>
+    public int UnidadesApartadas { get; private set; }
+    /// <summary>Unidades de ventas que las dos partes confirmaron: el contador que se muestra. Solo sube.</summary>
+    public int UnidadesVendidas { get; private set; }
     public decimal? PrecioReferenciaCop { get; private set; }
     /// <summary>Venta que también acepta trueke: quien la pide puede pagar el precio u ofrecer objetos suyos (solo en Compra).</summary>
     public bool AceptaTrueke { get; private set; }
@@ -186,6 +195,15 @@ public class Publicacion
             throw new ReglaDeNegocioException($"La descripción del estado admite como máximo {LongitudMaximaDetalleCondicion} caracteres.");
         if (detalle is not null && !TextoSeguro.EsSeguro(detalle, multilinea: true))
             throw new ReglaDeNegocioException("Los datos contienen caracteres no permitidos o etiquetas HTML.");
+        // Con existencias sigue siendo una venta de mercancía nueva, y desde la primera venta es el mismo producto: si no,
+        // el contador de ventas podría pasarse a otro producto.
+        if (TieneExistencias)
+        {
+            if (d.Modo != ModoTransaccion.Compra || d.Condicion != CondicionProducto.Nuevo || !d.EsMercanciaNueva)
+                throw new ReglaDeNegocioException("Esta publicación tiene existencias: sigue siendo una venta de mercancía nueva.");
+            if (UnidadesVendidas > 0 && (titulo != Titulo || d.Categoria.Id != CategoriaId))
+                throw new ReglaDeNegocioException("Ya tiene ventas: el título y la categoría no se pueden cambiar. Si es otro producto, publícalo aparte.");
+        }
         var municipio = Divipola.Exigir(d.MunicipioCodigo);
         if (d.Modo == ModoTransaccion.Compra && (d.PrecioReferenciaCop is null or <= 0))
             throw new ReglaDeNegocioException("Una publicación en modo Compra y venta requiere un precio de referencia mayor a cero.");
@@ -225,7 +243,8 @@ public class Publicacion
     /// <summary>Solo el dueño y solo mientras está Disponible: lo que ya está en negociación no cambia bajo los pies del interesado.</summary>
     public void Editar(DatosPublicacion datos, DateTime ahoraUtc)
     {
-        if (Estado != EstadoPublicacionEnum.Disponible) throw new ReglaDeNegocioException("Solo se pueden editar publicaciones disponibles (sin solicitudes en curso).");
+        if (Estado is not (EstadoPublicacionEnum.Disponible or EstadoPublicacionEnum.Agotada))
+            throw new ReglaDeNegocioException("Solo se pueden editar publicaciones disponibles (sin solicitudes en curso).");
         if (EstaOculta) throw new ReglaDeNegocioException("No se puede editar una publicación oculta por moderación.");
         Aplicar(datos);
         FechaEdicion = ahoraUtc;
@@ -265,6 +284,7 @@ public class Publicacion
     /// <summary>El dueño eligió a una de las personas interesadas: queda reservada y sale del catálogo.</summary>
     public void MarcarEnNegociacion()
     {
+        if (TieneExistencias) throw new ReglaDeNegocioException("Una publicación con existencias aparta unidades, no se reserva completa.");
         if (Estado != EstadoPublicacionEnum.Disponible) throw new ReglaDeNegocioException("La publicación no está disponible.");
         Estado = EstadoPublicacionEnum.EnNegociacion;
         DisponibilidadPedidaUtc = null;
@@ -279,8 +299,121 @@ public class Publicacion
 
     public void ConfirmarIntercambio()
     {
+        if (TieneExistencias) throw new ReglaDeNegocioException("Una publicación con existencias no se cierra al venderse: vende unidades.");
         if (Estado != EstadoPublicacionEnum.EnNegociacion) throw new ReglaDeNegocioException("Solo se puede confirmar una publicación en negociación.");
         Estado = EstadoPublicacionEnum.Intercambiada;
+    }
+
+    // ---------------- Existencias ----------------
+    public const int MaxUnidades = 9_999;
+    public const decimal MaxPrecioUnitarioCop = 1_000_000_000m;
+
+    public bool TieneExistencias => UnidadesDisponibles is not null;
+
+    /// <summary>Unidades que cuentan como "en venta" para el límite de quien no está identificado: libres más apartadas (un objeto único, 1).</summary>
+    public int UnidadesEnVenta => UnidadesDisponibles is { } libres ? libres + UnidadesApartadas : 1;
+
+    private static void ExigirUnidades(int unidades, int minimo)
+    {
+        if (unidades < minimo || unidades > MaxUnidades)
+            throw new ReglaDeNegocioException($"Las unidades deben estar entre {minimo} y {MaxUnidades:N0}.");
+    }
+
+    /// <summary>Convierte un objeto único en una publicación con existencias. Quien llama comprueba que no haya solicitudes en curso.</summary>
+    public void ActivarExistencias(int unidades)
+    {
+        if (TieneExistencias) throw new ReglaDeNegocioException("Esta publicación ya tiene existencias.");
+        if (Modo != ModoTransaccion.Compra || Condicion != CondicionProducto.Nuevo || !EsMercanciaNueva)
+            throw new ReglaDeNegocioException("Solo la mercancía nueva en venta puede tener existencias.");
+        if (Estado != EstadoPublicacionEnum.Disponible)
+            throw new ReglaDeNegocioException("Solo se activan las existencias de una publicación disponible.");
+        ExigirUnidades(unidades, 1);
+        UnidadesDisponibles = unidades;
+    }
+
+    /// <summary>
+    /// El dueño repone o corrige las unidades libres (no toca las apartadas ni las vendidas). Con 0 queda agotada; con más de 0
+    /// una agotada vuelve al catálogo.
+    /// </summary>
+    public void FijarUnidades(int unidades)
+    {
+        if (!TieneExistencias) throw new ReglaDeNegocioException("Esta publicación no tiene existencias.");
+        if (Estado is EstadoPublicacionEnum.Cancelada or EstadoPublicacionEnum.Intercambiada)
+            throw new ReglaDeNegocioException("La publicación ya no está activa.");
+        ExigirUnidades(unidades, 0);
+        UnidadesDisponibles = unidades;
+        if (Estado == EstadoPublicacionEnum.Disponible && unidades == 0) Estado = EstadoPublicacionEnum.Agotada;
+        else if (Estado == EstadoPublicacionEnum.Agotada && unidades > 0) Estado = EstadoPublicacionEnum.Disponible;
+    }
+
+    /// <summary>Precio por unidad de la publicación. Las solicitudes que ya existen conservan el suyo.</summary>
+    public void CambiarPrecio(decimal precioCop)
+    {
+        if (Modo != ModoTransaccion.Compra) throw new ReglaDeNegocioException("Solo una venta tiene precio.");
+        if (Estado is EstadoPublicacionEnum.Cancelada or EstadoPublicacionEnum.Intercambiada)
+            throw new ReglaDeNegocioException("La publicación ya no está activa.");
+        if (precioCop <= 0 || precioCop > MaxPrecioUnitarioCop)
+            throw new ReglaDeNegocioException("El precio debe ser mayor que cero y hasta $1.000.000.000.");
+        PrecioReferenciaCop = precioCop;
+    }
+
+    /// <summary>Se acepta una venta: sus unidades salen de las libres. Con las últimas queda agotada.</summary>
+    public void ApartarUnidades(int unidades)
+    {
+        if (!TieneExistencias) throw new ReglaDeNegocioException("Esta publicación no tiene existencias.");
+        if (Estado != EstadoPublicacionEnum.Disponible) throw new ReglaDeNegocioException("La publicación no está disponible.");
+        ExigirUnidades(unidades, 1);
+        if (unidades > UnidadesDisponibles)
+            throw new ReglaDeNegocioException(UnidadesDisponibles == 0 ? "No quedan unidades disponibles."
+                : $"Solo quedan {UnidadesDisponibles} unidades disponibles.");
+        UnidadesDisponibles -= unidades;
+        UnidadesApartadas += unidades;
+        DisponibilidadPedidaUtc = null;
+        if (UnidadesDisponibles == 0) Estado = EstadoPublicacionEnum.Agotada;
+    }
+
+    private void ExigirApartadas(int unidades)
+    {
+        if (!TieneExistencias) throw new ReglaDeNegocioException("Esta publicación no tiene existencias.");
+        ExigirUnidades(unidades, 1);
+        if (unidades > UnidadesApartadas) throw new ReglaDeNegocioException("La venta no tiene unidades apartadas en esta publicación.");
+    }
+
+    /// <summary>La venta no se concretó: sus unidades vuelven a estar libres y, si estaba agotada, regresa al catálogo.</summary>
+    public void DevolverUnidades(int unidades)
+    {
+        ExigirApartadas(unidades);
+        UnidadesApartadas -= unidades;
+        UnidadesDisponibles += unidades;
+        if (Estado == EstadoPublicacionEnum.Agotada) Estado = EstadoPublicacionEnum.Disponible;
+    }
+
+    /// <summary>Las dos partes confirmaron la entrega: las unidades pasan a vendidas.</summary>
+    public void VenderUnidades(int unidades)
+    {
+        ExigirApartadas(unidades);
+        UnidadesApartadas -= unidades;
+        UnidadesVendidas += unidades;
+    }
+
+    /// <summary>
+    /// La venta se cerró sola porque una sola parte confirmó: se da por entregada, así que las unidades no vuelven, pero sin la
+    /// confirmación de las dos tampoco cuentan como vendidas.
+    /// </summary>
+    public void DescartarUnidadesApartadas(int unidades)
+    {
+        ExigirApartadas(unidades);
+        UnidadesApartadas -= unidades;
+    }
+
+    /// <summary>
+    /// Una venta aceptada no se concretó: un objeto único vuelve a estar disponible; con existencias, las unidades de esa venta
+    /// vuelven a estar libres.
+    /// </summary>
+    public void SoltarReserva(int unidades)
+    {
+        if (TieneExistencias) DevolverUnidades(unidades);
+        else VolverADisponible();
     }
 
     public void Cancelar(string motivo)

@@ -1618,6 +1618,15 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int>("UnidadesApartadas")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("UnidadesDisponibles")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnidadesVendidas")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CampanaId");
@@ -1793,6 +1802,9 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer");
 
                     b.Property<decimal?>("ComplementoCop")
                         .HasPrecision(18, 2)
@@ -1973,6 +1985,9 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("FechaUtc")
                         .HasColumnType("timestamp with time zone");

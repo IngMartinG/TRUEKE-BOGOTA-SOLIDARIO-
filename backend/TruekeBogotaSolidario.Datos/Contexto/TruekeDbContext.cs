@@ -167,6 +167,8 @@ public class TruekeDbContext : DbContext
             e.Property(x => x.DepartamentoCodigo).HasMaxLength(2).IsUnicode(false).IsRequired();
             e.Ignore(x => x.ProximoImpulsoPosible);
             e.Ignore(x => x.AdmiteTrueke);
+            e.Ignore(x => x.TieneExistencias);
+            e.Ignore(x => x.UnidadesEnVenta);
             e.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Propietario).WithMany().HasForeignKey(x => x.PropietarioId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.Estado, x.EstaOculta });
