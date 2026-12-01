@@ -6,8 +6,9 @@ public class Transaccion
     private Transaccion() { } // EF Core
 
     public Transaccion(Guid publicacionId, Guid solicitudId, Guid oferenteId, Guid receptorId, ModoTransaccion modo,
-        bool puntosOferente, bool puntosReceptor, DateTime? fechaUtc = null, bool ventaMercanciaNueva = false)
+        bool puntosOferente, bool puntosReceptor, DateTime? fechaUtc = null, bool ventaMercanciaNueva = false, int cantidad = 1)
     {
+        Cantidad = Math.Max(cantidad, 1);
         VentaMercanciaNueva = ventaMercanciaNueva && modo == ModoTransaccion.Compra;
         Id = Guid.NewGuid();
         PublicacionId = publicacionId;
@@ -31,4 +32,6 @@ public class Transaccion
     public bool PuntosOtorgadosReceptor { get; private set; }
     /// <summary>Compra de mercancía nueva: no es segunda mano, así que no cuenta para el logro "Segunda mano".</summary>
     public bool VentaMercanciaNueva { get; private set; }
+    /// <summary>Unidades del intercambio (1 salvo en una venta de una publicación con existencias).</summary>
+    public int Cantidad { get; private set; } = 1;
 }

@@ -1,0 +1,431 @@
+using TruekeBogotaSolidario.Datos.Common;
+using TruekeBogotaSolidario.Datos.Entidades;
+using TruekeBogotaSolidario.Negocio.Comun;
+using TruekeBogotaSolidario.Negocio.Dtos;
+using TruekeBogotaSolidario.Negocio.Servicios;
+using TruekeBogotaSolidario.Pruebas.Infraestructura;
+
+namespace TruekeBogotaSolidario.Pruebas.Unitarias;
+
+/// <summary>
+/// Publicaciones con existencias: una venta de mercancía nueva con varias unidades sigue en el catálogo mientras queden, cada
+/// venta aceptada aparta las suyas, el contador solo suma lo que las dos partes confirmaron y el precio por unidad es del vendedor.
+/// </summary>
+public class ExistenciasTests
+{
+    private const decimal Precio = 10_000;
+
+    private static async Task<PublicacionDto> PublicarVentaAsync(EntornoNegocio e, Guid duenio, int? unidades, string titulo = "Camiseta de algodón",
+        bool aceptaTrueke = false)
+    {
+        var pub = await e.EnScopeAsync<IPublicacionService, PublicacionDto>(s => s.CrearAsync(duenio, new CrearPublicacionRequest
+        {
+            Titulo = titulo, Descripcion = "Talla M, color azul", CategoriaId = 1, Modo = ModoDto.Compra, PrecioReferenciaCop = Precio,
+            Condicion = CondicionDto.Nuevo, Localidad = "Kennedy", EsMercanciaNueva = true, AceptaTrueke = aceptaTrueke
+        }));
+        return unidades is { } u ? await ConfigurarAsync(e, duenio, pub.Id, new ConfigurarExistenciasRequest { Unidades = u }) : pub;
+    }
+
+    private static Task<PublicacionDto> ConfigurarAsync(EntornoNegocio e, Guid duenio, Guid pub, ConfigurarExistenciasRequest r)
+        => e.EnScopeAsync<IPublicacionService, PublicacionDto>(s => s.ConfigurarExistenciasAsync(duenio, pub, r));
+
+    private static Task<PublicacionDto> VerAsync(EntornoNegocio e, Guid? actor, Guid pub)
+        => e.EnScopeAsync<IPublicacionService, PublicacionDto>(s => s.ObtenerAsync(actor, pub));
+
+    private static Task<SolicitudDto> PedirAsync(EntornoNegocio e, Guid comprador, Guid pub, int? cantidad = null, decimal? precio = null)
+        => e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.CrearAsync(comprador, new CrearSolicitudRequest
+        {
+            PublicacionId = pub, Mensaje = "La quiero", Cantidad = cantidad, PrecioPropuestoCop = precio
+        }));
+
+    private static Task<SolicitudDto> AceptarAsync(EntornoNegocio e, Guid actor, Guid sol)
+        => e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.AceptarAsync(actor, sol));
+
+    private static async Task EntregarAsync(EntornoNegocio e, Guid duenio, Guid comprador, Guid sol)
+    {
+        await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ConfirmarEntregaAsync(duenio, sol));
+        await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ConfirmarEntregaAsync(comprador, sol));
+    }
+
+    private static Task<SolicitudDto> SolicitudAsync(EntornoNegocio e, Guid actor, Guid id)
+        => e.EnScopeAsync<ISolicitudService, SolicitudDto>(async s =>
+            (await s.ListarEnviadasAsync(actor)).Concat(await s.ListarRecibidasAsync(actor)).Single(x => x.Id == id));
+
+    private static Task<int> SaldoAsync(EntornoNegocio e, Guid id)
+        => e.EnScopeAsync<IEcoPuntosService, int>(async s => (await s.ResumenAsync(id)).Saldo);
+
+    private static async Task<List<Guid>> CatalogoAsync(EntornoNegocio e)
+        => (await e.EnScopeAsync<IPublicacionService, PaginaDto<PublicacionDto>>(s => s.ListarAsync(null, new FiltroPublicacionesRequest())))
+            .Items.Select(p => p.Id).ToList();
+
+    private static async Task<(Guid Duenio, Guid A, Guid B)> TresAsync(EntornoNegocio e, string sufijo)
+        => ((await e.RegistrarAsync("vende" + sufijo)).Usuario.Id, (await e.RegistrarAsync("compraA" + sufijo)).Usuario.Id,
+            (await e.RegistrarAsync("compraB" + sufijo)).Usuario.Id);
+
+    // ---------- Ciclo de las unidades ----------
+
+    [Fact]
+    public async Task Vender_varias_unidades_aparta_vende_y_la_publicacion_sigue_en_el_catalogo()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, b) = await TresAsync(e, "ciclo");
+        var pub = await PublicarVentaAsync(e, duenio, 20);
+        Assert.Equal(20, pub.UnidadesDisponibles);
+        Assert.Equal(0, pub.UnidadesVendidas);
+
+        var sol = await PedirAsync(e, a, pub.Id, cantidad: 5);
+        Assert.Equal(5, sol.Cantidad);
+        Assert.True(sol.PublicacionConExistencias);
+        await AceptarAsync(e, duenio, sol.Id);
+
+        var tras = await VerAsync(e, duenio, pub.Id);
+        Assert.Equal("Disponible", tras.Estado);
+        Assert.Equal((15, 5, 0), (tras.UnidadesDisponibles, tras.UnidadesApartadas, tras.UnidadesVendidas));
+        Assert.Contains(pub.Id, await CatalogoAsync(e)); // sigue a la vista
+        Assert.Null((await VerAsync(e, a, pub.Id)).UnidadesApartadas); // las apartadas solo las ve el dueño
+
+        await EntregarAsync(e, duenio, a, sol.Id);
+        var vendida = await VerAsync(e, duenio, pub.Id);
+        Assert.Equal((15, 0, 5), (vendida.UnidadesDisponibles, vendida.UnidadesApartadas, vendida.UnidadesVendidas));
+        Assert.Equal("Disponible", vendida.Estado);
+
+        // Otra persona compra 3: da lo de UNA venta de mercancía nueva, no 3 veces (con otra pareja, para que cuente).
+        var saldoAntes = await SaldoAsync(e, duenio);
+        var otra = await PedirAsync(e, b, pub.Id, cantidad: 3);
+        await AceptarAsync(e, duenio, otra.Id);
+        await EntregarAsync(e, duenio, b, otra.Id);
+        Assert.Equal(saldoAntes + PoliticaEcoPuntos.PuntosVentaMercanciaNueva, await SaldoAsync(e, duenio));
+        Assert.Equal(8, (await VerAsync(e, null, pub.Id)).UnidadesVendidas);
+
+        // La primera persona puede volver a comprar: su solicitud anterior ya se completó.
+        var tercera = await PedirAsync(e, a, pub.Id, cantidad: 2);
+        await AceptarAsync(e, duenio, tercera.Id);
+        await EntregarAsync(e, duenio, a, tercera.Id);
+        Assert.Equal(10, (await VerAsync(e, null, pub.Id)).UnidadesVendidas);
+    }
+
+    [Fact]
+    public async Task La_ultima_unidad_agota_la_publicacion_y_la_siguiente_solicitud_queda_en_espera()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, b) = await TresAsync(e, "agota");
+        var pub = await PublicarVentaAsync(e, duenio, 1);
+        var solA = await PedirAsync(e, a, pub.Id);
+        var solB = await PedirAsync(e, b, pub.Id); // ambas pidieron mientras había una unidad
+
+        await AceptarAsync(e, duenio, solA.Id);
+
+        Assert.Equal("Agotada", (await VerAsync(e, duenio, pub.Id)).Estado);
+        Assert.DoesNotContain(pub.Id, await CatalogoAsync(e));
+        Assert.Equal("Agotada", (await VerAsync(e, null, pub.Id)).Estado); // quien tenga el enlace ve que está agotada
+        Assert.True((await SolicitudAsync(e, b, solB.Id)).EnEspera);
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => AceptarAsync(e, duenio, solB.Id));
+        var c = (await e.RegistrarAsync("compraC")).Usuario.Id;
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => PedirAsync(e, c, pub.Id));
+    }
+
+    [Fact]
+    public async Task Reponer_unidades_de_una_agotada_la_devuelve_al_catalogo_y_con_cero_se_agota()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, _) = await TresAsync(e, "repone");
+        var pub = await PublicarVentaAsync(e, duenio, 1);
+        await AceptarAsync(e, duenio, (await PedirAsync(e, a, pub.Id)).Id);
+        Assert.Equal("Agotada", (await VerAsync(e, duenio, pub.Id)).Estado);
+
+        var repuesta = await ConfigurarAsync(e, duenio, pub.Id, new ConfigurarExistenciasRequest { Unidades = 4 });
+        Assert.Equal("Disponible", repuesta.Estado);
+        Assert.Equal((4, 1), (repuesta.UnidadesDisponibles, repuesta.UnidadesApartadas)); // la apartada sigue siendo de su venta
+        Assert.Contains(pub.Id, await CatalogoAsync(e));
+
+        var agotada = await ConfigurarAsync(e, duenio, pub.Id, new ConfigurarExistenciasRequest { Unidades = 0 });
+        Assert.Equal("Agotada", agotada.Estado);
+    }
+
+    [Fact]
+    public async Task Si_la_venta_no_se_concreta_las_unidades_vuelven_y_la_publicacion_regresa_al_catalogo()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, b) = await TresAsync(e, "noconcreta");
+        var pub = await PublicarVentaAsync(e, duenio, 1);
+        var solA = await PedirAsync(e, a, pub.Id);
+        var solB = await PedirAsync(e, b, pub.Id);
+        await AceptarAsync(e, duenio, solA.Id);
+        Assert.Equal("Agotada", (await VerAsync(e, duenio, pub.Id)).Estado);
+
+        await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.MarcarNoConcretadaAsync(a, solA.Id, "No pude ir"));
+
+        var tras = await VerAsync(e, duenio, pub.Id);
+        Assert.Equal(("Disponible", 1, 0, 0), (tras.Estado, tras.UnidadesDisponibles, tras.UnidadesApartadas, tras.UnidadesVendidas));
+        Assert.Contains(pub.Id, await CatalogoAsync(e));
+        Assert.False((await SolicitudAsync(e, b, solB.Id)).EnEspera); // la que esperaba ya puede ser elegida
+    }
+
+    [Fact]
+    public async Task Con_una_sola_confirmacion_el_cierre_automatico_descarta_las_unidades_sin_contarlas_como_vendidas()
+    {
+        var reloj = new RelojFalso();
+        using var e = new EntornoNegocio(reloj: reloj);
+        var (duenio, a, _) = await TresAsync(e, "cierre");
+        var pub = await PublicarVentaAsync(e, duenio, 10);
+        var sol = await PedirAsync(e, a, pub.Id, cantidad: 4);
+        await AceptarAsync(e, duenio, sol.Id);
+        await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ConfirmarEntregaAsync(duenio, sol.Id));
+
+        reloj.Avanzar(TimeSpan.FromDays(8));
+        await e.EnScopeAsync<ISolicitudService>(s => s.CerrarAutomaticamenteAsync(sol.Id));
+
+        var tras = await VerAsync(e, duenio, pub.Id);
+        Assert.Equal((6, 0, 0), (tras.UnidadesDisponibles, tras.UnidadesApartadas, tras.UnidadesVendidas));
+        Assert.Equal("Completada", (await SolicitudAsync(e, a, sol.Id)).Estado);
+    }
+
+    // ---------- Cantidades ----------
+
+    [Fact]
+    public async Task No_se_pide_mas_de_lo_disponible_ni_varias_unidades_de_un_objeto_unico()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, _) = await TresAsync(e, "cantidad");
+        var conStock = await PublicarVentaAsync(e, duenio, 5);
+        var unico = await PublicarVentaAsync(e, duenio, null, "Chaqueta nueva");
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => PedirAsync(e, a, conStock.Id, cantidad: 6));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => PedirAsync(e, a, unico.Id, cantidad: 2));
+        Assert.Equal(1, (await PedirAsync(e, a, unico.Id, cantidad: 1)).Cantidad);
+    }
+
+    [Fact]
+    public async Task Aceptar_mas_de_lo_que_queda_falla_sin_rechazar_la_solicitud_y_se_puede_contraofertar_con_menos()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, b) = await TresAsync(e, "mas");
+        var pub = await PublicarVentaAsync(e, duenio, 5);
+        var solA = await PedirAsync(e, a, pub.Id, cantidad: 4);
+        var solB = await PedirAsync(e, b, pub.Id, cantidad: 3);
+        await AceptarAsync(e, duenio, solA.Id); // quedan 1
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => AceptarAsync(e, duenio, solB.Id));
+        Assert.Equal("Pendiente", (await SolicitudAsync(e, b, solB.Id)).Estado);
+
+        var contra = await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ContraofertarAsync(duenio, solB.Id, new ContraofertaRequest { Cantidad = 1 }));
+        Assert.Equal(1, contra.Cantidad);
+        await AceptarAsync(e, b, solB.Id);
+        Assert.Equal("Agotada", (await VerAsync(e, duenio, pub.Id)).Estado);
+    }
+
+    [Fact]
+    public async Task Completar_una_venta_no_rechaza_las_demas_solicitudes_pendientes()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, b) = await TresAsync(e, "pendientes");
+        var pub = await PublicarVentaAsync(e, duenio, 10);
+        var solA = await PedirAsync(e, a, pub.Id, cantidad: 2);
+        var solB = await PedirAsync(e, b, pub.Id, cantidad: 2);
+
+        await AceptarAsync(e, duenio, solA.Id);
+        Assert.False((await SolicitudAsync(e, b, solB.Id)).EnEspera); // quedan unidades: nadie espera
+        await EntregarAsync(e, duenio, a, solA.Id);
+
+        Assert.Equal("Pendiente", (await SolicitudAsync(e, b, solB.Id)).Estado);
+    }
+
+    // ---------- Precio ----------
+
+    [Fact]
+    public async Task El_precio_es_el_publicado_por_unidad_y_cambiarlo_no_altera_las_solicitudes_existentes()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, b) = await TresAsync(e, "precio");
+        var pub = await PublicarVentaAsync(e, duenio, 10);
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => PedirAsync(e, a, pub.Id, cantidad: 2, precio: 8_000)); // el comprador no fija el precio
+        var solA = await PedirAsync(e, a, pub.Id, cantidad: 2);
+        Assert.Equal(Precio, solA.PrecioPropuestoCop);
+
+        var nueva = await ConfigurarAsync(e, duenio, pub.Id, new ConfigurarExistenciasRequest { PrecioUnitarioCop = 12_000 });
+        Assert.Equal(12_000, nueva.PrecioReferenciaCop);
+        Assert.Equal(10, nueva.UnidadesDisponibles); // solo cambió el precio
+
+        Assert.Equal(Precio, (await SolicitudAsync(e, a, solA.Id)).PrecioPropuestoCop);
+        Assert.Equal(12_000, (await PedirAsync(e, b, pub.Id)).PrecioPropuestoCop);
+    }
+
+    [Fact]
+    public async Task Solo_el_vendedor_cambia_el_precio_por_unidad_y_quien_compra_solo_las_unidades()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, _) = await TresAsync(e, "contra");
+        var pub = await PublicarVentaAsync(e, duenio, 20);
+        var sol = await PedirAsync(e, a, pub.Id, cantidad: 10);
+
+        // Rebaja por cantidad: la propone el vendedor y le toca responder al comprador.
+        var rebaja = await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ContraofertarAsync(duenio, sol.Id, new ContraofertaRequest { PrecioPropuestoCop = 9_000 }));
+        Assert.Equal(9_000, rebaja.PrecioPropuestoCop);
+        Assert.Equal(10, rebaja.Cantidad);
+        Assert.Equal(Precio, rebaja.PrecioPublicadoCop); // el precio de la publicación no cambia
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() =>
+            e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ContraofertarAsync(a, sol.Id, new ContraofertaRequest { PrecioPropuestoCop = 8_000 })));
+        var menos = await e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.ContraofertarAsync(a, sol.Id, new ContraofertaRequest { Cantidad = 6 }));
+        Assert.Equal((9_000m, 6), (menos.PrecioPropuestoCop, menos.Cantidad)); // la rebaja se conserva
+
+        await AceptarAsync(e, duenio, sol.Id);
+        var tras = await VerAsync(e, duenio, pub.Id);
+        Assert.Equal((14, 6), (tras.UnidadesDisponibles, tras.UnidadesApartadas));
+        Assert.Equal(9_000, (await SolicitudAsync(e, a, sol.Id)).PrecioPropuestoCop);
+    }
+
+    // ---------- Reglas de la publicación ----------
+
+    [Fact]
+    public async Task Las_existencias_exigen_una_venta_de_mercancia_nueva_sin_solicitudes_en_curso()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, _) = await TresAsync(e, "reglas");
+        var conSolicitud = await PublicarVentaAsync(e, duenio, null, "Bolso nuevo");
+        await PedirAsync(e, a, conSolicitud.Id);
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ConfigurarAsync(e, duenio, conSolicitud.Id, new ConfigurarExistenciasRequest { Unidades = 5 }));
+
+        var usada = await e.EnScopeAsync<IPublicacionService, PublicacionDto>(s => s.CrearAsync(duenio, new CrearPublicacionRequest
+        {
+            Titulo = "Bicicleta usada", Descripcion = "En buen estado", CategoriaId = 1, Modo = ModoDto.Compra, PrecioReferenciaCop = 90_000,
+            Condicion = CondicionDto.Usado, Localidad = "Kennedy"
+        }));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ConfigurarAsync(e, duenio, usada.Id, new ConfigurarExistenciasRequest { Unidades = 5 }));
+
+        // Sin campos, o el precio de un objeto único (se cambia al editar), tampoco.
+        var unico = await PublicarVentaAsync(e, duenio, null, "Gorra nueva");
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ConfigurarAsync(e, duenio, unico.Id, new ConfigurarExistenciasRequest()));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ConfigurarAsync(e, duenio, unico.Id, new ConfigurarExistenciasRequest { PrecioUnitarioCop = 5_000 }));
+        // Y solo su dueño.
+        await Assert.ThrowsAsync<NoEncontradoException>(() => ConfigurarAsync(e, a, unico.Id, new ConfigurarExistenciasRequest { Unidades = 3 }));
+    }
+
+    [Fact]
+    public async Task Sin_identidad_verificada_las_unidades_en_venta_no_pasan_del_tope()
+    {
+        using var e = new EntornoNegocio();
+        var duenio = (await e.RegistrarAsync("tope")).Usuario.Id;
+        var tope = PoliticaEcoPuntos.MaxUnidadesEnVentaSinIdentificar;
+        Assert.Equal(20, tope);
+
+        var pub = await PublicarVentaAsync(e, duenio, null);
+        var otra = await PublicarVentaAsync(e, duenio, null, "Medias nuevas"); // cuenta 1 unidad
+
+        // Con la otra publicación (1 unidad), esta puede llegar hasta 19.
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ConfigurarAsync(e, duenio, pub.Id, new ConfigurarExistenciasRequest { Unidades = tope }));
+        Assert.Equal(tope - 1, (await ConfigurarAsync(e, duenio, pub.Id, new ConfigurarExistenciasRequest { Unidades = tope - 1 })).UnidadesDisponibles);
+
+        // Repartir las unidades en otra publicación tampoco evita el tope: se cuenta por cuenta.
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => ConfigurarAsync(e, duenio, otra.Id, new ConfigurarExistenciasRequest { Unidades = 2 }));
+        Assert.Equal(1, (await ConfigurarAsync(e, duenio, otra.Id, new ConfigurarExistenciasRequest { Unidades = 1 })).UnidadesDisponibles);
+        // Ni publicar otra más estando en el tope.
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => PublicarVentaAsync(e, duenio, null, "Gorra nueva"));
+
+        await e.VerificarIdentidadAsync(duenio);
+        Assert.Equal(500, (await ConfigurarAsync(e, duenio, pub.Id, new ConfigurarExistenciasRequest { Unidades = 500 })).UnidadesDisponibles);
+    }
+
+    [Fact]
+    public async Task Una_publicacion_con_existencias_no_se_ofrece_a_cambio_en_un_trueke()
+    {
+        using var e = new EntornoNegocio();
+        var tienda = (await e.RegistrarAsync("tiendaTrueke")).Usuario.Id;
+        var persona = (await e.RegistrarAsync("personaTrueke")).Usuario.Id;
+        var conStock = await PublicarVentaAsync(e, tienda, 5, "Camisetas nuevas");
+        var truekeable = await e.EnScopeAsync<IPublicacionService, PublicacionDto>(s => s.CrearAsync(persona, new CrearPublicacionRequest
+        {
+            Titulo = "Guitarra usada", Descripcion = "Suena muy bien", CategoriaId = 1, Modo = ModoDto.Trueke, Condicion = CondicionDto.Usado, Localidad = "Kennedy"
+        }));
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => e.EnScopeAsync<ISolicitudService, SolicitudDto>(s => s.CrearAsync(tienda, new CrearSolicitudRequest
+        {
+            PublicacionId = truekeable.Id, Mensaje = "Te ofrezco camisetas", PublicacionesOfrecidasIds = [conStock.Id]
+        })));
+    }
+
+    // ---------- Entidad ----------
+
+    private static Publicacion NuevaVenta(string titulo = "Camiseta de algodón", bool mercancia = true, int unidades = 10)
+    {
+        var categoria = new Categoria(1, "Ropa", "Ropa y accesorios");
+        var p = new Publicacion(Guid.NewGuid(), new DatosPublicacion(titulo, "Talla M, color azul", categoria, ModoTransaccion.Compra,
+            CondicionProducto.Nuevo, null, Divipola.CodigoBogota, "Suba", 10_000, null, null, null, EsMercanciaNueva: mercancia));
+        if (unidades > 0) p.ActivarExistencias(unidades);
+        return p;
+    }
+
+    [Fact]
+    public void Las_unidades_se_apartan_se_venden_y_se_devuelven_sin_pasarse()
+    {
+        var p = NuevaVenta(unidades: 5);
+
+        p.ApartarUnidades(3);
+        Assert.Equal((2, 3, 0), (p.UnidadesDisponibles, p.UnidadesApartadas, p.UnidadesVendidas));
+        Assert.Equal(5, p.UnidadesEnVenta);
+        Assert.Throws<ReglaDeNegocioException>(() => p.ApartarUnidades(3)); // solo quedan 2
+        Assert.Throws<ReglaDeNegocioException>(() => p.VenderUnidades(4));  // solo hay 3 apartadas
+        Assert.Throws<ReglaDeNegocioException>(() => p.DevolverUnidades(4));
+
+        p.VenderUnidades(1);
+        p.DevolverUnidades(1);
+        p.DescartarUnidadesApartadas(1);
+        Assert.Equal((3, 0, 1), (p.UnidadesDisponibles, p.UnidadesApartadas, p.UnidadesVendidas));
+        Assert.Equal(EstadoPublicacionEnum.Disponible, p.Estado);
+    }
+
+    [Fact]
+    public void Un_objeto_unico_no_admite_existencias_y_uno_con_existencias_no_se_reserva_completo()
+    {
+        var usada = new Publicacion(Guid.NewGuid(), new DatosPublicacion("Bicicleta", "En buen estado", new Categoria(2, "Deportes", "Deporte"), ModoTransaccion.Compra,
+            CondicionProducto.Usado, null, Divipola.CodigoBogota, "Suba", 90_000, null, null, null));
+        Assert.Throws<ReglaDeNegocioException>(() => usada.ActivarExistencias(3));
+        Assert.Throws<ReglaDeNegocioException>(() => NuevaVenta(mercancia: false).ActivarExistencias(3)); // nuevo, pero no mercancía
+
+        var conStock = NuevaVenta();
+        Assert.Throws<ReglaDeNegocioException>(() => conStock.MarcarEnNegociacion());
+        Assert.Throws<ReglaDeNegocioException>(() => conStock.ConfirmarIntercambio());
+        Assert.Throws<ReglaDeNegocioException>(() => conStock.ActivarExistencias(5)); // ya las tiene
+        Assert.Throws<ReglaDeNegocioException>(() => NuevaVenta(unidades: 0).ActivarExistencias(10_000)); // tope de la publicación
+    }
+
+    [Fact]
+    public void Con_ventas_confirmadas_el_producto_ya_no_cambia_de_titulo_ni_de_categoria()
+    {
+        var p = NuevaVenta();
+        p.ApartarUnidades(2);
+        p.VenderUnidades(2);
+
+        DatosPublicacion Datos(string titulo, Categoria categoria, ModoTransaccion modo = ModoTransaccion.Compra, bool mercancia = true)
+            => new(titulo, "Talla M, color azul", categoria, modo, CondicionProducto.Nuevo, null, Divipola.CodigoBogota, "Suba",
+                modo == ModoTransaccion.Compra ? 11_000 : null, null, null, null, EsMercanciaNueva: mercancia);
+        var misma = p.Categoria!;
+
+        Assert.Throws<ReglaDeNegocioException>(() => p.Editar(Datos("Zapatos de cuero", misma), DateTime.UtcNow));
+        Assert.Throws<ReglaDeNegocioException>(() => p.Editar(Datos(p.Titulo, new Categoria(99, "Hogar", "Hogar")), DateTime.UtcNow));
+        Assert.Throws<ReglaDeNegocioException>(() => p.Editar(Datos(p.Titulo, misma, ModoTransaccion.Donacion), DateTime.UtcNow));
+        Assert.Throws<ReglaDeNegocioException>(() => p.Editar(Datos(p.Titulo, misma, mercancia: false), DateTime.UtcNow));
+
+        p.Editar(Datos(p.Titulo, misma), DateTime.UtcNow); // lo demás sí se puede ajustar
+        Assert.Equal(11_000, p.PrecioReferenciaCop);
+    }
+
+    [Fact]
+    public void Agotar_y_reponer_mueven_el_estado_y_una_cancelada_no_se_toca()
+    {
+        var p = NuevaVenta(unidades: 2);
+        p.ApartarUnidades(2);
+        Assert.Equal(EstadoPublicacionEnum.Agotada, p.Estado);
+        p.DevolverUnidades(1);
+        Assert.Equal(EstadoPublicacionEnum.Disponible, p.Estado);
+        p.FijarUnidades(0);
+        Assert.Equal(EstadoPublicacionEnum.Agotada, p.Estado);
+        p.FijarUnidades(7);
+        Assert.Equal(EstadoPublicacionEnum.Disponible, p.Estado);
+
+        p.Cancelar("Ya no la vendo");
+        Assert.Throws<ReglaDeNegocioException>(() => p.FijarUnidades(3));
+        Assert.Throws<ReglaDeNegocioException>(() => p.CambiarPrecio(5_000));
+    }
+}

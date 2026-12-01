@@ -117,6 +117,25 @@ que ya estaba publicado y no cumple salió del catálogo hacia revisión (no se 
   objeto (sin objetos sería una compra), monto entero hasta 1.000.000.000 y el sentido del pago.
 - Los términos de uso subieron a la versión 2026-11-14 para explicarlo (junto con la mercancía nueva y la regla de higiene).
 
+## D-022 — Publicaciones con existencias (2026-12-01)
+- Quien vende mercancía nueva con varias unidades del mismo producto activa las **existencias** en su publicación (opcional; sin ellas
+  todo funciona como antes). La publicación sigue en el catálogo mientras queden unidades libres; con 0 queda **Agotada** (fuera del
+  catálogo, no cerrada) y vuelve al reponer o si una venta apartada no se concreta.
+- Aceptar una solicitud **aparta** sus unidades (no reserva la publicación entera). Al confirmar la entrega las dos partes pasan a
+  **vendidas**, el contador público que solo sube; si no se concreta, vuelven a estar libres. Con una sola confirmación, a los 7 días la
+  venta se cierra sin Eco-Puntos y sus unidades se descartan sin contarse como vendidas. Las demás solicitudes pendientes no se rechazan
+  al completar una venta (esperan si se agotó). Una venta de varias unidades da lo de una sola venta (1 Eco-Punto, sin impacto).
+- Cada solicitud lleva **cantidad**. El precio por unidad es el que publica el vendedor: la solicitud lo guarda al pedirse (cambiarlo
+  en la publicación no altera lo ya pedido o acordado) y quien compra no propone precio. Solo el vendedor cambia el precio de una venta
+  concreta (contraoferta, que el comprador debe aceptar); el comprador solo puede cambiar las unidades.
+- Desde la primera venta confirmada el título y la categoría quedan fijos, y no se puede quitar "mercancía nueva" ni cambiar el modo,
+  para que el contador no pase a otro producto. Una publicación con existencias no se puede ofrecer a cambio en un trueke.
+- Estatuto del Consumidor (art. 53): sin identidad verificada ni plan Empresa, la suma de unidades en venta de una cuenta (libres y
+  apartadas; un objeto único cuenta 1) no pasa de `MaxUnidadesEnVentaSinIdentificar` = **20**, además del límite de 5 publicaciones.
+  El número es una decisión de producto, pendiente de revisión legal.
+- Esta decisión cubre la base y el backend (PR 1). Las pantallas y el ajuste de cantidad o precio de una venta ya aceptada vienen en
+  los PR siguientes.
+
 ## Pendientes de decidir
 - Precio de "Destacar": 5.000 COP por 7 días desde el 2026-10-30 (antes 6.000). Revisar con datos reales cuando se encienda el cobro.
 - Punto físico o 100 % digital.

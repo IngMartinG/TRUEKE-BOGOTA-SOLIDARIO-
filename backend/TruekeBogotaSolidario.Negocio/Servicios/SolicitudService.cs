@@ -118,11 +118,24 @@ public sealed class SolicitudService : ISolicitudService
             throw new ReglaDeNegocioException("No puedes solicitar esta publicación.");
         if (pub.Estado == EstadoPublicacionEnum.EnNegociacion)
             throw new ReglaDeNegocioException("El dueño está concretando con otra persona. Guárdala en favoritos: si no se concreta, vuelve a estar disponible.");
+        if (pub.Estado == EstadoPublicacionEnum.Agotada)
+            throw new ReglaDeNegocioException("Se agotaron las unidades por ahora. Guárdala en favoritos: si el vendedor repone, vuelve a estar disponible.");
         if (pub.Estado != EstadoPublicacionEnum.Disponible) throw new ReglaDeNegocioException("La publicación ya no está disponible.");
         if (await _solicitudes.ExisteEnCursoAsync(pub.Id, actorId))
             throw new ReglaDeNegocioException("Ya enviaste una solicitud para esta publicación. Sigue la conversación en Mensajes.");
         if (await _solicitudes.ContarPendientesPorSolicitanteAsync(actorId) >= Limites.MaxSolicitudesPendientesPorUsuario)
             throw new ReglaDeNegocioException($"Tienes {Limites.MaxSolicitudesPendientesPorUsuario} solicitudes pendientes. Espera respuesta o cancela alguna.");
+
+        // Unidades: solo una publicación con existencias admite más de una, y ahí el precio es el publicado (por unidad).
+        var cantidad = r.Cantidad ?? 1;
+        if (!pub.TieneExistencias && cantidad != 1) throw new ReglaDeNegocioException("Esta publicación es de una sola unidad.");
+        if (pub.TieneExistencias)
+        {
+            if (r.PrecioPropuestoCop is not null)
+                throw new ReglaDeNegocioException("En esta publicación el precio es el publicado, por unidad. Si quieres una rebaja, pídela por el chat: el vendedor puede cambiarlo.");
+            if (cantidad > pub.UnidadesDisponibles)
+                throw new ReglaDeNegocioException($"Solo quedan {pub.UnidadesDisponibles} unidades disponibles.");
+        }
 
         var ids = (r.PublicacionesOfrecidasIds ?? new List<Guid>())
             .Concat(r.PublicacionOfrecidaId is { } una ? new[] { una } : Array.Empty<Guid>()).Distinct().ToList();
@@ -131,14 +144,16 @@ public sealed class SolicitudService : ISolicitudService
             throw new ReglaDeNegocioException("Solo en una compra se propone un precio.");
         if (r.PrecioPropuestoCop is not null && ofrecidas.Count > 0) throw new ReglaDeNegocioException(PrecioUObjetos);
         if (r.ComplementoCop is not null && ofrecidas.Count == 0) throw new ReglaDeNegocioException(ComplementoSinObjetos);
-        var precio = r.PrecioPropuestoCop == pub.PrecioReferenciaCop ? null : r.PrecioPropuestoCop;
         // En una venta que también acepta trueke, ofrecer objetos convierte la solicitud en un trueke.
         var modo = ofrecidas.Count > 0 ? ModoTransaccion.Trueke : pub.Modo;
+        // Con existencias la solicitud guarda siempre el precio por unidad de ese momento: cambiarlo después no la altera.
+        var precio = pub.TieneExistencias ? (modo == ModoTransaccion.Compra ? pub.PrecioReferenciaCop : null)
+            : r.PrecioPropuestoCop == pub.PrecioReferenciaCop ? null : r.PrecioPropuestoCop;
 
         // Varias personas pueden estar interesadas a la vez: la publicación sigue en el catálogo hasta que el dueño elija a una.
         // Los objetos ofrecidos también siguen disponibles (se pueden ofrecer en varios truekes) hasta que alguno se acepte.
         var solicitud = new Solicitud(pub.Id, actorId, modo, r.Mensaje, ofrecidas.Select(o => o.Id).ToList(), precio,
-            r.ComplementoCop, r.ComplementoLoPagaSolicitante);
+            r.ComplementoCop, r.ComplementoLoPagaSolicitante, cantidad);
         _solicitudes.Agregar(solicitud);
 
         // El chat nace con la solicitud; su mensaje es el primero de la conversación.
@@ -149,9 +164,22 @@ public sealed class SolicitudService : ISolicitudService
 
         await NotificarAsync(pub.PropietarioId, TiposNotificacion.SolicitudNueva, ofrecidas.Count > 0
             ? $"Nueva propuesta de trueke para \"{pub.Titulo}\": te ofrecen {Titulos(ofrecidas)}{TextoComplemento(solicitud, destinatarioEsSolicitante: false)}."
+            : pub.TieneExistencias && precio is { } unitario ? TextoVentaPorUnidades(pub, solicitud, unitario)
             : precio is { } p ? $"Nueva solicitud para \"{pub.Titulo}\": te ofrecen {Cop(p)}." : $"Nueva solicitud para \"{pub.Titulo}\".", solicitud.Id);
         return ADto(solicitud, pub, solicitante, actorId, conversacion.Id, puedoCalificar: false, ahora, ofrecidas, evidencias: 0);
     }
+
+    /// <summary>Aviso al vendedor de una solicitud de una publicación con existencias; con varias unidades le recuerda que puede cambiar el precio.</summary>
+    private static string TextoVentaPorUnidades(Publicacion pub, Solicitud s, decimal unitario)
+        => s.Cantidad > 1
+            ? $"Nueva solicitud para \"{pub.Titulo}\": {s.Cantidad} unidades a {Cop(unitario)} c/u = {Cop(unitario * s.Cantidad)}. Puedes aceptarla o cambiar el precio de esta venta."
+            : $"Nueva solicitud para \"{pub.Titulo}\": 1 unidad a {Cop(unitario)}.";
+
+    /// <summary>" por 5 unidades a $10.000 c/u (total $50.000)" o " por $30.000" ("" sin precio).</summary>
+    private static string TextoPrecioAcordado(Solicitud s)
+        => s.PrecioPropuestoCop is not { } p ? ""
+            : s.Cantidad > 1 ? $" por {s.Cantidad} unidades a {Cop(p)} c/u (total {Cop(p * s.Cantidad)})"
+            : $" por {Cop(p)}";
 
     private const string PrecioUObjetos = "Propón un precio u objetos a cambio, no las dos cosas.";
     private const string ComplementoSinObjetos = "Para sumar dinero ofrece al menos un objeto; sin objetos sería una compra.";
@@ -185,6 +213,8 @@ public sealed class SolicitudService : ISolicitudService
             if (o is null || o.PropietarioId != solicitanteId) throw new NoEncontradoException("No encontramos uno de los objetos ofrecidos.");
             if (o.Id == pedida.Id || o.Estado != EstadoPublicacionEnum.Disponible || !o.EsVisible)
                 throw new ReglaDeNegocioException($"\"{o.Titulo}\" no está disponible para ofrecerlo: debe estar publicado y sin reservar.");
+            if (o.TieneExistencias)
+                throw new ReglaDeNegocioException($"\"{o.Titulo}\" tiene varias unidades a la venta: no se puede ofrecer en un trueke.");
             lista.Add(o);
         }
         return lista;
@@ -205,7 +235,20 @@ public sealed class SolicitudService : ISolicitudService
         Guardas.ExigirCuentaCompleta(actor, Ahora);
         if (s.Estado != EstadoSolicitud.Pendiente) throw new ReglaDeNegocioException("Solo se negocia una solicitud pendiente.");
         if (pub.Estado != EstadoPublicacionEnum.Disponible)
-            throw new ReglaDeNegocioException("La publicación está reservada para otra persona: por ahora no se puede negociar.");
+            throw new ReglaDeNegocioException(pub.TieneExistencias
+                ? "No quedan unidades disponibles por ahora: espera a que se repongan o se libere alguna."
+                : "La publicación está reservada para otra persona: por ahora no se puede negociar.");
+
+        var cantidad = r.Cantidad ?? s.Cantidad;
+        if (!pub.TieneExistencias && cantidad != 1) throw new ReglaDeNegocioException("Esta publicación es de una sola unidad.");
+        if (pub.TieneExistencias)
+        {
+            if (cantidad > pub.UnidadesDisponibles)
+                throw new ReglaDeNegocioException($"Solo quedan {pub.UnidadesDisponibles} unidades disponibles.");
+            // El precio por unidad es del vendedor: quien compra solo puede cambiar las unidades.
+            if (!esDuenio && r.PrecioPropuestoCop is { } pideOtro && pideOtro != (s.PrecioPropuestoCop ?? pub.PrecioReferenciaCop))
+                throw new ReglaDeNegocioException("Solo el vendedor puede cambiar el precio por unidad. Si quieres una rebaja, pídela por el chat.");
+        }
 
         var ids = (r.PublicacionesOfrecidasIds ?? new List<Guid>()).Distinct().ToList();
         IReadOnlyList<Publicacion> ofrecidas = Array.Empty<Publicacion>();
@@ -228,7 +271,7 @@ public sealed class SolicitudService : ISolicitudService
             if (r.PrecioPropuestoCop is not null) throw new ReglaDeNegocioException("En un trueke se proponen objetos, no dinero.");
             if (ids.Count == 0) throw new ReglaDeNegocioException("Elige al menos un objeto para la contraoferta.");
             if (s.Modo == ModoTransaccion.Trueke && ids.ToHashSet().SetEquals(s.Ofrecidas.Select(o => o.PublicacionId))
-                && complemento == s.ComplementoCop && loPagaSolicitante == s.ComplementoLoPagaSolicitante)
+                && complemento == s.ComplementoCop && loPagaSolicitante == s.ComplementoLoPagaSolicitante && cantidad == s.Cantidad)
                 throw new ReglaDeNegocioException("Esa es la misma propuesta: si te sirve, acéptala.");
             ofrecidas = await ValidarOfrecidasAsync(ids, pub, s.SolicitanteId);
             // El texto del dinero se escribe desde quien recibe el aviso: "de tu parte" es la persona que lo lee.
@@ -238,15 +281,23 @@ public sealed class SolicitudService : ISolicitudService
         }
         else
         {
-            precio = r.PrecioPropuestoCop ?? throw new ReglaDeNegocioException("Escribe el precio que propones.");
-            if (s.Modo == ModoTransaccion.Compra && precio == (s.PrecioPropuestoCop ?? pub.PrecioReferenciaCop))
-                throw new ReglaDeNegocioException("Ese es el mismo precio: si te sirve, acepta la propuesta.");
+            // Con existencias, quien compra puede cambiar solo las unidades: el precio por unidad sigue siendo el vigente.
+            precio = r.PrecioPropuestoCop ?? (pub.TieneExistencias ? s.PrecioPropuestoCop ?? pub.PrecioReferenciaCop : null)
+                ?? throw new ReglaDeNegocioException("Escribe el precio que propones.");
+            if (s.Modo == ModoTransaccion.Compra && precio == (s.PrecioPropuestoCop ?? pub.PrecioReferenciaCop) && cantidad == s.Cantidad)
+                throw new ReglaDeNegocioException(pub.TieneExistencias
+                    ? "Es la misma propuesta (mismo precio y unidades): si te sirve, acéptala."
+                    : "Ese es el mismo precio: si te sirve, acepta la propuesta.");
             // Si venían negociando objetos, ahora la propuesta es pagar.
             resumen = s.Modo == ModoTransaccion.Compra ? $"propone {Cop(precio.Value)}" : $"propone pagar {Cop(precio.Value)} en lugar del trueke";
-            if (precio == pub.PrecioReferenciaCop) precio = null; // volver al publicado
+            if (pub.TieneExistencias)
+                resumen = esDuenio
+                    ? $"cambió el precio a {Cop(precio.Value)} por unidad ({cantidad} {(cantidad == 1 ? "unidad" : "unidades")} = {Cop(precio.Value * cantidad)})"
+                    : $"pide {cantidad} {(cantidad == 1 ? "unidad" : "unidades")} a {Cop(precio.Value)} c/u = {Cop(precio.Value * cantidad)}";
+            else if (precio == pub.PrecioReferenciaCop) precio = null; // volver al publicado
         }
 
-        s.Contraofertar(esDuenio, modo, ofrecidas.Select(o => o.Id).ToList(), precio, complemento, loPagaSolicitante);
+        s.Contraofertar(esDuenio, modo, ofrecidas.Select(o => o.Id).ToList(), precio, complemento, loPagaSolicitante, cantidad);
         await _uow.GuardarCambiosAsync();
         var otra = esDuenio ? s.SolicitanteId : pub.PropietarioId;
         var restantes = Solicitud.MaxContraofertas - s.Contraofertas;
@@ -311,15 +362,24 @@ public sealed class SolicitudService : ISolicitudService
             throw new ReglaDeNegocioException(esDuenio
                 ? "Ya elegiste a otra persona para esta publicación. Si no se concreta, podrás elegir a alguien de la lista de espera."
                 : "El dueño está concretando con otra persona. Si no se concreta, podrás aceptar.");
+        if (pub.TieneExistencias)
+        {
+            if (pub.Estado == EstadoPublicacionEnum.Agotada)
+                throw new ReglaDeNegocioException("No quedan unidades disponibles. Si el vendedor repone o se libera una venta, podrás aceptar.");
+            if (s.Cantidad > pub.UnidadesDisponibles)
+                throw new ReglaDeNegocioException($"Solo quedan {pub.UnidadesDisponibles} unidades y la solicitud pide {s.Cantidad}: contraoferta con menos unidades.");
+        }
         var ofrecidas = Ofrecidas(s);
         if (ofrecidas.FirstOrDefault(o => o.Estado != EstadoPublicacionEnum.Disponible || !o.EsVisible) is { } noDisponible)
             throw new ReglaDeNegocioException($"\"{noDisponible.Titulo}\" ya no está disponible. Contraoferta con otros objetos, retírate o conversen por el chat.");
 
-        // Aceptar reserva la publicación y la saca del catálogo. RowVersion: dos aceptaciones simultáneas → una recibe 409.
+        // Aceptar reserva la publicación y la saca del catálogo (con existencias, aparta las unidades de esta venta y la publicación
+        // sigue mientras queden). RowVersion: dos aceptaciones simultáneas → una recibe 409 y nunca se aparta de más.
         s.Aceptar(esDuenio, Ahora);
-        pub.MarcarEnNegociacion();
+        if (pub.TieneExistencias) pub.ApartarUnidades(s.Cantidad);
+        else pub.MarcarEnNegociacion();
         var avisos = new AvisosDiferidos();
-        var precio = s.PrecioPropuestoCop is { } p ? $" por {Cop(p)}" : "";
+        var precio = TextoPrecioAcordado(s);
         if (esDuenio)
             avisos.Agregar(s.SolicitanteId, TiposNotificacion.SolicitudAceptada, ofrecidas.Count == 0
                 ? $"¡Aceptaron tu solicitud para \"{pub.Titulo}\"{precio}! Coordinen la entrega por el chat y confírmala cuando ocurra."
@@ -328,9 +388,11 @@ public sealed class SolicitudService : ISolicitudService
         else
             avisos.Agregar(pub.PropietarioId, TiposNotificacion.SolicitudAceptada,
                 $"¡Aceptaron tu contraoferta por \"{pub.Titulo}\"{precio}! Queda reservada: coordinen la entrega por el chat.", s.Id);
-        await PonerEnEsperaAsync(pub, exceptoId: s.Id, avisos);
-        // Un objeto reservado ya no puede entregarse en otro trueke: se cierran las propuestas donde se ofrecía.
-        await CancelarOfertasPendientesAsync(pub.Id, s.Id, $"\"{pub.Titulo}\" quedó reservado en otro intercambio.", avisos);
+        // Con existencias, las demás solicitudes solo esperan si esta venta se llevó las últimas unidades.
+        if (!pub.TieneExistencias || pub.Estado == EstadoPublicacionEnum.Agotada) await PonerEnEsperaAsync(pub, exceptoId: s.Id, avisos);
+        // Un objeto reservado ya no puede entregarse en otro trueke: se cierran las propuestas donde se ofrecía (una publicación
+        // con existencias nunca se ofrece, así que no tiene ninguna).
+        if (!pub.TieneExistencias) await CancelarOfertasPendientesAsync(pub.Id, s.Id, $"\"{pub.Titulo}\" quedó reservado en otro intercambio.", avisos);
 
         foreach (var ofrecida in ofrecidas)
         {
@@ -348,8 +410,9 @@ public sealed class SolicitudService : ISolicitudService
     private async Task PonerEnEsperaAsync(Publicacion pub, Guid? exceptoId, AvisosDiferidos avisos)
     {
         foreach (var otra in (await _solicitudes.ListarEnCursoPorPublicacionAsync(pub.Id, incluirAceptada: false)).Where(x => x.Id != exceptoId))
-            avisos.Agregar(otra.SolicitanteId, TiposNotificacion.SolicitudEnEspera,
-                $"El dueño de \"{pub.Titulo}\" está concretando con otra persona. Tu solicitud queda en lista de espera: si no se concreta, podrá elegirte.", otra.Id);
+            avisos.Agregar(otra.SolicitanteId, TiposNotificacion.SolicitudEnEspera, pub.TieneExistencias
+                ? $"Se agotaron las unidades de \"{pub.Titulo}\" por ahora. Tu solicitud queda en lista de espera: si el vendedor repone o se libera una venta, podrá elegirte."
+                : $"El dueño de \"{pub.Titulo}\" está concretando con otra persona. Tu solicitud queda en lista de espera: si no se concreta, podrá elegirte.", otra.Id);
     }
 
     /// <summary>Cancela (con aviso a ambas partes) las propuestas PENDIENTES donde esa publicación se ofrecía a cambio.</summary>
@@ -375,10 +438,10 @@ public sealed class SolicitudService : ISolicitudService
             if (s.Estado != EstadoSolicitud.Aceptada) continue;
             // Ese objeto ofrecido ya no se entregará: el trueke no se concreta y lo pedido (y los demás objetos) vuelven al catálogo.
             s.MarcarNoConcretada(motivo, Ahora);
-            s.Publicacion!.VolverADisponible();
-            avisos.Agregar(s.Publicacion.PropietarioId, TiposNotificacion.IntercambioNoConcretado,
-                $"El trueke por \"{s.Publicacion.Titulo}\" no se concretará: {motivo} Tu publicación volvió al catálogo.", s.Id);
-            await AgregarAvisosListaDeEsperaAsync(s.Publicacion, avisos);
+            avisos.Agregar(s.Publicacion!.PropietarioId, TiposNotificacion.IntercambioNoConcretado,
+                $"El trueke por \"{s.Publicacion.Titulo}\" no se concretará: {motivo} "
+                + (s.Publicacion.TieneExistencias ? "Las unidades de esa venta volvieron a tu publicación." : "Tu publicación volvió al catálogo."), s.Id);
+            await SoltarReservaAsync(s, avisos);
             avisos.Agregar(await LiberarOfrecidasAsync(s, exceptoId: publicacionId));
         }
         return avisos;
@@ -494,10 +557,21 @@ public sealed class SolicitudService : ISolicitudService
     private async Task<AvisosDiferidos> LiberarPublicacionesAsync(Solicitud noConcretada)
     {
         var avisos = new AvisosDiferidos();
-        noConcretada.Publicacion!.VolverADisponible();
-        await AgregarAvisosListaDeEsperaAsync(noConcretada.Publicacion, avisos);
+        await SoltarReservaAsync(noConcretada, avisos);
         avisos.Agregar(await LiberarOfrecidasAsync(noConcretada));
         return avisos;
+    }
+
+    /// <summary>
+    /// Suelta lo que la venta aceptada tenía reservado: un objeto único vuelve a estar disponible; con existencias, sus unidades
+    /// vuelven a estar libres. A la lista de espera solo se le avisa si la publicación regresó al catálogo (no si ya estaba en él).
+    /// </summary>
+    private async Task SoltarReservaAsync(Solicitud s, AvisosDiferidos avisos)
+    {
+        var pub = s.Publicacion!;
+        var estabaAgotada = pub.Estado == EstadoPublicacionEnum.Agotada;
+        pub.SoltarReserva(s.Cantidad);
+        if (!pub.TieneExistencias || estabaAgotada) await AgregarAvisosListaDeEsperaAsync(pub, avisos);
     }
 
     private async Task AgregarAvisosListaDeEsperaAsync(Publicacion pub, AvisosDiferidos avisos)
@@ -542,7 +616,13 @@ public sealed class SolicitudService : ISolicitudService
         avisosPuntos.Observar(oferente);
         avisosPuntos.Observar(receptor);
         s.Completar(ahora);
-        pub.ConfirmarIntercambio();
+        // Con existencias la publicación sigue: solo las unidades pasan a vendidas (si las dos partes confirmaron) o se descartan.
+        if (pub.TieneExistencias)
+        {
+            if (ambasConfirmaron) pub.VenderUnidades(s.Cantidad);
+            else pub.DescartarUnidadesApartadas(s.Cantidad);
+        }
+        else pub.ConfirmarIntercambio();
         // Trueke con objetos: los ofrecidos también cambiaron de manos (es un solo intercambio: los puntos se suman una vez).
         var ofrecidas = Ofrecidas(s);
         foreach (var o in ofrecidas.Where(o => o.Estado == EstadoPublicacionEnum.EnNegociacion)) o.ConfirmarIntercambio();
@@ -558,7 +638,7 @@ public sealed class SolicitudService : ISolicitudService
         foreach (var (invitado, otro, conPuntos) in new[] { (oferente, receptor, puntosOferente), (receptor, oferente, puntosReceptor) })
             if (await RecompensarInvitacionAsync(invitado, otro, conPuntos, s.Id, ahora, avisosPuntos) is { } recompensa)
                 invitaciones.Add(recompensa);
-        var transaccion = new Transaccion(pub.Id, s.Id, oferente.Id, receptor.Id, s.Modo, puntosOferente, puntosReceptor, ahora, ventaMercancia);
+        var transaccion = new Transaccion(pub.Id, s.Id, oferente.Id, receptor.Id, s.Modo, puntosOferente, puntosReceptor, ahora, ventaMercancia, s.Cantidad);
         _transacciones.Agregar(transaccion);
         if (ambasConfirmaron)
         {
@@ -572,7 +652,9 @@ public sealed class SolicitudService : ISolicitudService
         }
         // Los objetos ya se entregaron: sus listas de espera se cierran (en el mismo guardado, todo o nada).
         var avisos = new AvisosDiferidos();
-        foreach (var entregada in ofrecidas.Prepend(pub))
+        // Una publicación con existencias sigue en pie: sus solicitudes pendientes no se rechazan.
+        IEnumerable<Publicacion> entregadas = pub.TieneExistencias ? ofrecidas : ofrecidas.Prepend(pub);
+        foreach (var entregada in entregadas)
         {
             foreach (var otra in await _solicitudes.ListarEnCursoPorPublicacionAsync(entregada.Id, incluirAceptada: false))
             {
@@ -769,10 +851,10 @@ public sealed class SolicitudService : ISolicitudService
             Mapeos.APerfilPublico(solicitante, ahora), soyDuenio, s.FechaSolicitud, s.Mensaje, s.Estado.ToString(),
             s.MotivoRechazo, conversacionId, s.FechaAceptacionUtc, s.ConfirmadaPorDuenioUtc is not null, s.ConfirmadaPorSolicitanteUtc is not null,
             s.FechaCierreUtc, cierre, puedoCalificar,
-            EnEspera: s.Estado == EstadoSolicitud.Pendiente && pub.Estado == EstadoPublicacionEnum.EnNegociacion, resumenes,
+            EnEspera: s.Estado == EstadoSolicitud.Pendiente && pub.Estado is EstadoPublicacionEnum.EnNegociacion or EstadoPublicacionEnum.Agotada, resumenes,
             pub.Modo == ModoTransaccion.Compra ? pub.PrecioReferenciaCop : null, s.PrecioPropuestoCop,
             MeTocaResponder: s.Estado == EstadoSolicitud.Pendiente && s.TurnoDuenio == soyDuenio, s.Contraofertas,
             Math.Max(0, Solicitud.MaxContraofertas - s.Contraofertas), pub.Modo == ModoTransaccion.Compra && pub.AceptaTrueke, evidencias,
-            s.ComplementoCop, s.ComplementoLoPagaSolicitante);
+            s.ComplementoCop, s.ComplementoLoPagaSolicitante, s.Cantidad, pub.TieneExistencias);
     }
 }

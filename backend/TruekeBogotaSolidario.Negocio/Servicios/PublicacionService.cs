@@ -27,6 +27,11 @@ public interface IPublicacionService
     Task CancelarAsync(Guid actorId, Guid id, string? motivo);
     /// <summary>Sube la publicación al primer lugar de "Más recientes" a cambio de Eco-Puntos (una vez cada 24 h).</summary>
     Task<PublicacionDto> ImpulsarAsync(Guid actorId, Guid id);
+    /// <summary>
+    /// Solo el dueño de una venta de mercancía nueva: activa las existencias, repone o corrige las unidades libres y cambia el
+    /// precio por unidad (las solicitudes que ya existen conservan el suyo).
+    /// </summary>
+    Task<PublicacionDto> ConfigurarExistenciasAsync(Guid actorId, Guid id, ConfigurarExistenciasRequest r);
     /// <summary>"¿Sigue disponible?": el dueño responde que sí, o reactiva la publicación si ya se pausó.</summary>
     Task<PublicacionDto> ConfirmarDisponibilidadAsync(Guid actorId, Guid id);
     /// <summary>Rendimiento de la publicación (solo el dueño). La serie diaria es un beneficio de los planes pagos.</summary>
@@ -139,7 +144,7 @@ public sealed class PublicacionService : IPublicacionService
     /// notificaciones y teléfono), y quien vende de forma habitual debe además estar identificado: más de N ventas activas
     /// exige identidad verificada o plan Empresa (que registra NIT).
     /// </summary>
-    private async Task ExigirVendedorIdentificadoAsync(Usuario actor, ModoDto modo, Guid? excepto, DateTime ahora)
+    private async Task ExigirVendedorIdentificadoAsync(Usuario actor, ModoDto modo, Guid? excepto, DateTime ahora, int unidadesDeEstaVenta = 1)
     {
         if (modo != ModoDto.Compra) return;
         Guardas.ExigirRegistroOferente(actor);
@@ -147,6 +152,11 @@ public sealed class PublicacionService : IPublicacionService
         if (await _pubs.ContarVentasActivasAsync(actor.Id, excepto) >= PoliticaEcoPuntos.MaxVentasActivasSinIdentificar)
             throw new ReglaDeNegocioException(
                 $"Para tener más de {PoliticaEcoPuntos.MaxVentasActivasSinIdentificar} artículos a la venta al mismo tiempo debes verificar tu identidad " +
+                "o tener el plan Negocio (Estatuto del Consumidor, art. 53). Puedes hacerlo desde Eco-Puntos.");
+        // Lo mismo con las unidades: una sola publicación con muchas unidades también es vender de forma habitual.
+        if (await _pubs.ContarUnidadesEnVentaAsync(actor.Id, excepto) + unidadesDeEstaVenta > PoliticaEcoPuntos.MaxUnidadesEnVentaSinIdentificar)
+            throw new ReglaDeNegocioException(
+                $"Para tener más de {PoliticaEcoPuntos.MaxUnidadesEnVentaSinIdentificar} unidades a la venta al mismo tiempo debes verificar tu identidad " +
                 "o tener el plan Negocio (Estatuto del Consumidor, art. 53). Puedes hacerlo desde Eco-Puntos.");
     }
 
@@ -201,7 +211,7 @@ public sealed class PublicacionService : IPublicacionService
         // Lo mismo si la ofreciste en un trueke: quien la evalúa debe recibir lo que vio.
         if ((await _solicitudes.ListarEnCursoQueOfrecenAsync(p.Id, incluirAceptada: true)).Count > 0)
             throw new ReglaDeNegocioException("Ofreciste este objeto en un trueke en curso: no se puede editar para que la otra persona reciba lo que vio. Retira la propuesta primero.");
-        await ExigirVendedorIdentificadoAsync(actor, r.Modo, p.Id, ahora);
+        await ExigirVendedorIdentificadoAsync(actor, r.Modo, p.Id, ahora, p.UnidadesEnVenta);
 
         var categoria = await _categorias.ObtenerPorIdAsync(r.CategoriaId) ?? throw new ReglaDeNegocioException("La categoría no existe.");
         // las fotos que ya tenía no se revalidan; las nuevas se limpian
@@ -280,7 +290,9 @@ public sealed class PublicacionService : IPublicacionService
         // Ver lo oculto, los motivos y las coordenadas exactas exige el rol Y una sesión con 2FA (como las rutas de administración)
         var esModerador = actor is not null && actor.Rol >= RolUsuarioEnum.Administrador && _sesionModeracion.ConDosFactores;
         var aceptada = actor is not null && !esDueno && await _solicitudes.ExisteAceptadaAsync(p.Id, actor.Id);
-        var visiblePublicamente = p.Estado == EstadoPublicacionEnum.Disponible && p.EsVisible && !SuspendidoOEliminado(p.Propietario!, ahora);
+        // Una agotada se sigue viendo (con su aviso): quien tenga el enlace debe saber que volverá si se repone.
+        var visiblePublicamente = p.Estado is EstadoPublicacionEnum.Disponible or EstadoPublicacionEnum.Agotada && p.EsVisible
+            && !SuspendidoOEliminado(p.Propietario!, ahora);
         // A quien le ofrecieron este objeto en un trueke puede verlo aunque ya esté reservado (es lo que va a recibir).
         var seLeOfrecio = !visiblePublicamente && actor is not null && !esDueno && await _solicitudes.SeLeOfrecioAsync(p.Id, actor.Id);
 
@@ -416,6 +428,45 @@ public sealed class PublicacionService : IPublicacionService
         return Mapeos.APublicacionDto(p, actorId, veExacto: true, veModeracion: false, ahora, favorita, vistas);
     }
 
+    public async Task<PublicacionDto> ConfigurarExistenciasAsync(Guid actorId, Guid id, ConfigurarExistenciasRequest r)
+    {
+        var p = await _pubs.ObtenerPorIdAsync(id);
+        if (p is null || p.PropietarioId != actorId) throw new NoEncontradoException("Publicación no encontrada.");
+        var actor = await _usuarios.ObtenerPorIdAsync(actorId) ?? throw new AutenticacionException("Sesión no válida.");
+        var ahora = Ahora;
+        Guardas.ExigirCuentaCompleta(actor, ahora);
+        if (r.Unidades is null && r.PrecioUnitarioCop is null) throw new ReglaDeNegocioException("Indica las unidades o el precio por unidad.");
+        if (p.EstaOculta) throw new ReglaDeNegocioException("No se puede cambiar una publicación oculta por moderación.");
+        if (!p.TieneExistencias && r.Unidades is null)
+            throw new ReglaDeNegocioException("Esta publicación no tiene existencias: el precio de un objeto único se cambia al editarla.");
+
+        if (r.Unidades is { } unidades)
+        {
+            if (!p.TieneExistencias)
+            {
+                if (unidades < 1) throw new ReglaDeNegocioException("Indica cuántas unidades tienes (al menos 1).");
+                // Hasta ahora era un objeto único: nadie debe haber pedido ni aceptado nada con las reglas de antes.
+                if ((await _solicitudes.ListarEnCursoPorPublicacionAsync(p.Id, incluirAceptada: true)).Count > 0)
+                    throw new ReglaDeNegocioException("Responde o cierra las solicitudes en curso antes de activar las existencias.");
+                if ((await _solicitudes.ListarEnCursoQueOfrecenAsync(p.Id, incluirAceptada: true)).Count > 0)
+                    throw new ReglaDeNegocioException("Ofreciste este objeto en un trueke en curso: retira la propuesta antes de activar las existencias.");
+                await ExigirVendedorIdentificadoAsync(actor, ModoDto.Compra, p.Id, ahora, unidades);
+                p.ActivarExistencias(unidades);
+            }
+            else
+            {
+                await ExigirVendedorIdentificadoAsync(actor, ModoDto.Compra, p.Id, ahora, unidades + p.UnidadesApartadas);
+                p.FijarUnidades(unidades);
+            }
+        }
+        if (r.PrecioUnitarioCop is { } precio) p.CambiarPrecio(precio);
+        await _uow.GuardarCambiosAsync(); // RowVersion: si justo se aceptó una venta, el cambio recibe 409 y se vuelve a intentar
+
+        var vistas = (await _estadisticas.TotalesAsync(new[] { p.Id })).GetValueOrDefault(p.Id);
+        var favorita = (await _favoritos.ObtenerAsync(actorId, p.Id)) is not null;
+        return Mapeos.APublicacionDto(p, actorId, veExacto: true, veModeracion: false, ahora, favorita, vistas);
+    }
+
     public async Task<PublicacionDto> ConfirmarDisponibilidadAsync(Guid actorId, Guid id)
     {
         var p = await _pubs.ObtenerPorIdAsync(id);
@@ -525,7 +576,7 @@ public sealed class PublicacionService : IPublicacionService
     {
         var p = await _pubs.ObtenerPorIdAsync(publicacionId);
         var ahora = Ahora;
-        if (p is null || !p.EsVisible || p.Estado != EstadoPublicacionEnum.Disponible && p.Estado != EstadoPublicacionEnum.EnNegociacion
+        if (p is null || !p.EsVisible || p.Estado is not (EstadoPublicacionEnum.Disponible or EstadoPublicacionEnum.EnNegociacion or EstadoPublicacionEnum.Agotada)
             || SuspendidoOEliminado(p.Propietario!, ahora))
             throw new NoEncontradoException("Publicación no encontrada.");
         if (await _favoritos.ObtenerAsync(actorId, publicacionId) is not null) return; // idempotente

@@ -104,7 +104,7 @@ public sealed class NegocioService : INegocioService
         var masVistas = serie.GroupBy(e => e.PublicacionId).Select(g => new PublicacionDestacadaDto(g.Key, titulos.GetValueOrDefault(g.Key, ""), g.Sum(e => e.Vistas)))
             .OrderByDescending(p => p.Vistas).Take(5).ToList();
         var totales = await _estadisticas.TotalesAsync(ids);
-        var activas = mias.Count(p => p.Estado is EstadoPublicacionEnum.Disponible or EstadoPublicacionEnum.EnNegociacion);
+        var activas = mias.Count(p => p.Estado is EstadoPublicacionEnum.Disponible or EstadoPublicacionEnum.EnNegociacion or EstadoPublicacionEnum.Agotada);
         return new EstadisticasCuentaDto(puntos.Sum(p => p.Vistas), totales.Values.Sum(), await _favoritos.ContarDePublicacionesAsync(ids),
             await _solicitudes.ContarRecibidasDesdeAsync(actorId, desde), await _transacciones.ContarCompletadosDesdeAsync(actorId, desde),
             activas, puntos, masVistas);

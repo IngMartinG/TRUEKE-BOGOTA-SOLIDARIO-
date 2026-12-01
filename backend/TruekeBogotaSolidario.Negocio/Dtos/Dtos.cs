@@ -313,6 +313,11 @@ public sealed class CrearSolicitudRequest
     [Range(1, 1_000_000_000)] public decimal? ComplementoCop { get; init; }
     /// <summary>Con complemento: true si lo paga quien solicita (al dueño), false si lo paga el dueño (a quien solicita).</summary>
     public bool? ComplementoLoPagaSolicitante { get; init; }
+    /// <summary>
+    /// Solo en una publicación con existencias (opcional; sin él, 1): cuántas unidades se piden. En ellas el precio es el publicado
+    /// por unidad, así que no se manda PrecioPropuestoCop.
+    /// </summary>
+    [Range(1, 9_999)] public int? Cantidad { get; init; }
 }
 
 /// <summary>
@@ -326,6 +331,21 @@ public sealed class ContraofertaRequest
     /// <summary>Trueke con dinero: lo puede proponer cualquiera de las dos partes (ver CrearSolicitudRequest).</summary>
     [Range(1, 1_000_000_000)] public decimal? ComplementoCop { get; init; }
     public bool? ComplementoLoPagaSolicitante { get; init; }
+    /// <summary>
+    /// Solo en una publicación con existencias: otras unidades (sin él, las mismas). El precio por unidad solo lo cambia el
+    /// vendedor; quien compra solo puede cambiar la cantidad.
+    /// </summary>
+    [Range(1, 9_999)] public int? Cantidad { get; init; }
+}
+
+/// <summary>
+/// Existencias y precio por unidad de una venta de mercancía nueva (solo su dueño). Al menos un campo. Unidades es el total de
+/// unidades LIBRES (no cuenta las apartadas ni las vendidas): en un objeto único activa las existencias; con 0 queda agotada.
+/// </summary>
+public sealed class ConfigurarExistenciasRequest
+{
+    [Range(0, 9_999)] public int? Unidades { get; init; }
+    [Range(1, 1_000_000_000)] public decimal? PrecioUnitarioCop { get; init; }
 }
 
 public sealed class RechazarSolicitudRequest
@@ -815,7 +835,10 @@ public sealed record PublicacionDto(Guid Id, string Titulo, string Descripcion, 
     // Solo para el dueño: cuándo se le preguntó si sigue disponible (se pausa si no responde en 7 días).
     DateTime? DisponibilidadPedidaUtc = null,
     // Producto nuevo ofrecido como mercancía (no es segunda mano).
-    bool EsMercanciaNueva = false);
+    bool EsMercanciaNueva = false,
+    // Existencias (solo mercancía nueva en venta; null = objeto único). Libres y vendidas son públicas; las apartadas, solo del dueño.
+    // PrecioReferenciaCop es el precio POR UNIDAD.
+    int? UnidadesDisponibles = null, int? UnidadesVendidas = null, int? UnidadesApartadas = null);
 
 public sealed record PuntoSerieDto(DateTime Fecha, int Vistas);
 
@@ -937,7 +960,9 @@ public sealed record SolicitudDto(Guid Id, Guid PublicacionId, string Publicacio
     // Fotos de la entrega que adjuntaron las partes (se ven con GET /solicitudes/{id}/evidencias).
     int Evidencias = 0,
     // Trueke con dinero: monto que se suma a los objetos y quién lo paga (true = quien solicita, al dueño). Se paga entre las partes.
-    decimal? ComplementoCop = null, bool? ComplementoLoPagaSolicitante = null);
+    decimal? ComplementoCop = null, bool? ComplementoLoPagaSolicitante = null,
+    // Unidades de la propuesta vigente (1 salvo en una publicación con existencias; ahí el precio de la propuesta es por unidad).
+    int Cantidad = 1, bool PublicacionConExistencias = false);
 
 /// <summary>Lo que se ofrece a cambio en un trueke: datos que ya son públicos en el catálogo.</summary>
 public sealed record PublicacionResumenDto(Guid Id, string Titulo, string? Foto, string Condicion, string Estado, bool EsMercanciaNueva = false);

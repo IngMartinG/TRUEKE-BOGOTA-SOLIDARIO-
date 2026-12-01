@@ -6882,6 +6882,65 @@
         }
       }
     },
+    "/api/v1/publicaciones/{id}/existencias": {
+      "put": {
+        "tags": [
+          "Publicaciones"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigurarExistenciasRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigurarExistenciasRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigurarExistenciasRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicacionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicacionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicacionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/publicaciones/{id}/estadisticas": {
       "get": {
         "tags": [
@@ -9087,6 +9146,26 @@
         },
         "additionalProperties": false
       },
+      "ConfigurarExistenciasRequest": {
+        "type": "object",
+        "properties": {
+          "unidades": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "precioUnitarioCop": {
+            "maximum": 1000000000,
+            "minimum": 1,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ConfirmarEntregaRequest": {
         "type": "object",
         "properties": {
@@ -9207,6 +9286,13 @@
           },
           "complementoLoPagaSolicitante": {
             "type": "boolean",
+            "nullable": true
+          },
+          "cantidad": {
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },
@@ -9601,6 +9687,13 @@
           },
           "complementoLoPagaSolicitante": {
             "type": "boolean",
+            "nullable": true
+          },
+          "cantidad": {
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },
@@ -13545,6 +13638,21 @@
           },
           "esMercanciaNueva": {
             "type": "boolean"
+          },
+          "unidadesDisponibles": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "unidadesVendidas": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "unidadesApartadas": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -14181,6 +14289,13 @@
           "complementoLoPagaSolicitante": {
             "type": "boolean",
             "nullable": true
+          },
+          "cantidad": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publicacionConExistencias": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
