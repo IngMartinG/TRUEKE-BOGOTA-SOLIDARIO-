@@ -133,8 +133,17 @@ que ya estaba publicado y no cumple salió del catálogo hacia revisión (no se 
 - Estatuto del Consumidor (art. 53): sin identidad verificada ni plan Empresa, la suma de unidades en venta de una cuenta (libres y
   apartadas; un objeto único cuenta 1) no pasa de `MaxUnidadesEnVentaSinIdentificar` = **20**, además del límite de 5 publicaciones.
   El número es una decisión de producto, pendiente de revisión legal.
-- Esta decisión cubre la base y el backend (PR 1). Las pantallas y el ajuste de cantidad o precio de una venta ya aceptada vienen en
-  los PR siguientes.
+- **Ajuste de una venta ya aceptada:** cualquiera de las dos partes propone otras unidades (el total real entregado) y el vendedor otro
+  precio por unidad, este último solo mientras nadie haya confirmado la entrega. La otra parte acepta o rechaza; quien propuso lo puede
+  retirar. Hasta que respondan nada cambia y no se puede confirmar la entrega. Al aceptar se aplican las unidades (se aparta o se
+  devuelve la diferencia) y se borran las confirmaciones de entrega, que eran de otra cantidad u otro precio; al rechazar o retirar todo
+  sigue igual. Máximo 3 ajustes por venta (cuentan los rechazados y los retirados). El ajuste no tiene un plazo propio: rige el cierre
+  automático de siempre.
+- **Términos de uso, versión 2026-12-01:** explican las varias unidades (precio por unidad, responsabilidad del vendedor por las
+  existencias, apartado y ajuste de una venta, contador informativo, tope de 20 unidades sin identidad verificada) y que una venta de
+  varias unidades cuenta como un solo intercambio para los Eco-Puntos. La versión nueva obliga a todas las cuentas a aceptarlos de nuevo.
+  **Pendiente: revisión del abogado antes de fusionar.** Las secciones de los términos que enlazan otras pantallas (prohibidas,
+  retracto, conducta) llevan ancla propia, para que no se rompan al agregar secciones.
 
 ## Pendientes de decidir
 - Precio de "Destacar": 5.000 COP por 7 días desde el 2026-10-30 (antes 6.000). Revisar con datos reales cuando se encienda el cobro.

@@ -526,7 +526,7 @@ interface Servicio {
         <p class="text-xs text-tenue" [hidden]="usaGratis() || cubreTodo()">
           Al pagar aceptas los <a routerLink="/terminos" class="enlace" target="_blank">términos<span class="sr-only"> (abre otra pestaña)</span></a>.
           Tienes 5 días hábiles para retractarte si el servicio aún no ha comenzado
-          (<a routerLink="/terminos" fragment="seccion-8" class="enlace" target="_blank">retracto y reversión<span class="sr-only"> (abre otra pestaña)</span></a>).
+          (<a routerLink="/terminos" fragment="retracto" class="enlace" target="_blank">retracto y reversión<span class="sr-only"> (abre otra pestaña)</span></a>).
         </p>
         @if (errorCompra()) {
           <p class="error-campo" role="alert">{{ errorCompra() }}</p>

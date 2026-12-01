@@ -616,7 +616,7 @@ const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
               <app-icono nombre="escudo" [tamano]="18" class="mt-0.5 shrink-0" />
               <span>
                 Al publicar confirmas que el objeto es tuyo, es legal y no está en la
-                <a routerLink="/terminos" fragment="seccion-5" class="enlace">lista de prohibidos</a>
+                <a routerLink="/terminos" fragment="prohibidas" class="enlace">lista de prohibidos</a>
                 (armas, medicamentos, animales, alimentos perecederos, falsificaciones…).
               </span>
             </p>

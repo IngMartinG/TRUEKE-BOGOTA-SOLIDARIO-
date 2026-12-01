@@ -35,7 +35,7 @@ export default class Terminos {
         titulo: 'Qué es la plataforma',
         parrafos: [
           'Es un portal de contacto (Ley 1480 de 2011, art. 53) que conecta a personas en Colombia para intercambiar (trueke), vender de segunda mano o donar objetos. La plataforma no es vendedora, compradora ni intermediaria de los acuerdos entre usuarios: no es dueña de los objetos, no los revisa físicamente ni garantiza su estado.',
-          'Cada persona declara el estado del objeto (nuevo, usado, reparado…) y responde por la veracidad de lo que publica y por cumplir lo que acuerda. Para vender se exige, una sola vez, el registro de vendedor: nombre, documento, dirección de notificaciones y teléfono (Ley 1480, art. 53). No se muestra a la comunidad; solo se entrega a quien te compró y reclama, o a la autoridad. Quien vende de forma habitual debe además identificarse: para tener más de 5 artículos a la venta al mismo tiempo se exige la identidad verificada o el plan Empresa (con NIT).',
+          'Cada persona declara el estado del objeto (nuevo, usado, reparado…) y responde por la veracidad de lo que publica y por cumplir lo que acuerda. Para vender se exige, una sola vez, el registro de vendedor: nombre, documento, dirección de notificaciones y teléfono (Ley 1480, art. 53). No se muestra a la comunidad; solo se entrega a quien te compró y reclama, o a la autoridad. Quien vende de forma habitual debe además identificarse: para tener más de 5 artículos a la venta al mismo tiempo, o más de 20 unidades en total, se exige la identidad verificada o el plan Empresa (con NIT).',
         ],
       },
       {
@@ -76,6 +76,7 @@ export default class Terminos {
         ],
       },
       {
+        id: 'prohibidas',
         titulo: 'Publicaciones prohibidas',
         parrafos: ['Solo puedes publicar objetos propios, legales y en el estado que describes. Está prohibido publicar:'],
         lista: [
@@ -98,6 +99,18 @@ export default class Terminos {
         ],
       },
       {
+        id: 'varias-unidades',
+        titulo: 'Varias unidades de un mismo producto',
+        parrafos: [
+          'Quien vende mercancía nueva con varias unidades iguales puede publicarlas juntas, indicando cuántas tiene; el precio publicado es entonces el de cada unidad. La publicación sigue en el catálogo mientras queden unidades. Cuando se agotan sale del catálogo sin borrarse, y vuelve si el vendedor repone o si una venta no se concreta. Una publicación agotada sigue contando para el límite de tu plan.',
+          'El vendedor declara cuántas unidades tiene y responde por tenerlas y entregarlas: la plataforma no verifica inventarios ni existencias. Una publicación con varias unidades no se puede ofrecer a cambio en un trueke.',
+          'Quien compra elige cuántas unidades quiere y paga el precio publicado por cada una. Si pide varias y quiere una rebaja, puede conversarlo por el chat; solo el vendedor puede cambiar el precio de esa venta, y el comprador debe aceptarlo. Cuando el vendedor acepta una solicitud se apartan las unidades pedidas; si la venta no se concreta, vuelven a estar disponibles.',
+          'Una venta aceptada se puede ajustar antes de culminar: cualquiera de las dos partes puede proponer otras unidades (por ejemplo, las que de verdad se entregaron) y el vendedor puede proponer otro precio por unidad mientras nadie haya confirmado la entrega. Nada cambia hasta que la otra parte lo acepta; mientras tanto no se puede confirmar la entrega, y si se acepta, las dos partes deben confirmar la entrega de nuevo. Se pueden proponer hasta 3 ajustes por venta. Las unidades y el precio acordados quedan registrados en la plataforma como parte de lo acordado, pero el pago se hace directamente entre las partes, como en cualquier compra.',
+          'El contador «unidades vendidas» de una publicación es informativo: suma solo las entregas que confirmaron las dos partes dentro de la plataforma. No incluye lo vendido por fuera, no es una certificación ni una garantía de la calidad del producto o del vendedor, y no reemplaza las calificaciones.',
+          'Para evitar que se use para vender de forma habitual sin identificarse, quien no tenga la identidad verificada ni el plan Empresa puede tener hasta 20 unidades a la venta al mismo tiempo, sumando todas sus publicaciones (un objeto único cuenta como una unidad).',
+        ],
+      },
+      {
         titulo: 'Trueke con dinero para completar el valor',
         parrafos: [
           'En un trueke, cualquiera de las dos partes puede proponer, además de uno o más objetos, un monto en pesos para completar la diferencia de valor, indicando quién le paga a quién. Si no se ofrece ningún objeto no es un trueke sino una compra, y en las donaciones no se admite.',
@@ -108,7 +121,7 @@ export default class Terminos {
         titulo: 'Eco-Puntos',
         parrafos: [
           'Los Eco-Puntos son un crédito de servicios dentro de la plataforma, sin valor monetario: no se pueden retirar, transferir, vender ni convertir en dinero, y no se reembolsan en dinero. Si cierras tu cuenta o es suspendida por fraude, se pierden.',
-          'Se ganan cuando ambas partes confirman la entrega de un intercambio (máximo 5 al día y una vez cada 30 días con la misma persona), al confirmar el correo de una cuenta nueva y al invitar a alguien que completa su primer intercambio (20 Eco-Puntos para cada persona; no cuenta si ese primer intercambio es con quien invitó, y quien invita recibe puntos por máximo 10 invitaciones cada 30 días). Las recargas compran Eco-Puntos con dinero (100 pesos = 1 Eco-Punto).',
+          'Se ganan cuando ambas partes confirman la entrega de un intercambio (máximo 5 al día y una vez cada 30 días con la misma persona), al confirmar el correo de una cuenta nueva y al invitar a alguien que completa su primer intercambio (20 Eco-Puntos para cada persona; no cuenta si ese primer intercambio es con quien invitó, y quien invita recibe puntos por máximo 10 invitaciones cada 30 días). Las recargas compran Eco-Puntos con dinero (100 pesos = 1 Eco-Punto). Una venta de varias unidades en una misma solicitud cuenta como un solo intercambio: da los puntos de una venta, no los de cada unidad.',
           'Se usan para impulsar publicaciones y para obtener descuentos en los servicios pagos. Crear varias cuentas o simular intercambios para obtener puntos o reputación es causa de suspensión y de la pérdida de los puntos.',
         ],
       },
@@ -122,6 +135,7 @@ export default class Terminos {
         ],
       },
       {
+        id: 'retracto',
         titulo: 'Retracto y reversión del pago',
         parrafos: [
           'Derecho de retracto (Ley 1480, art. 47): puedes desistir de un servicio pagado dentro de los 5 días hábiles siguientes a la compra. No aplica a servicios cuya prestación ya comenzó con tu consentimiento (por ejemplo, un destacado ya activo o una verificación ya resuelta). Si procede, devolvemos el dinero y se retira el beneficio.',
@@ -137,6 +151,7 @@ export default class Terminos {
         ],
       },
       {
+        id: 'conducta',
         titulo: 'Conducta, moderación y debido proceso',
         parrafos: [
           'Trata a los demás con respeto, cumple lo que acuerdas y usa el chat interno para coordinar: no compartas datos personales ni pidas pagos por fuera de lo acordado. Te recomendamos hacer las entregas en lugares públicos y seguros.',

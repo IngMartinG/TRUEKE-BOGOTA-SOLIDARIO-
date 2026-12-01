@@ -1007,6 +1007,27 @@ Decisión del dueño (D-021): una propuesta de trueke puede llevar objetos + un 
 - Pruebas: `TruekeConComplementoTests`, `LegalTests` (versión nueva), la migración en `PostgreSqlTests`, `complemento-dinero.spec.ts`
   y `tarjeta-solicitud.spec.ts`.
 
+## Hecho el 2026-12-01 — publicaciones con existencias (PR 1 a 4)
+Decisiones del dueño (D-022): lo puede usar toda mercancía nueva en venta; una venta puede ser de varias unidades; manda el precio
+publicado por unidad y solo el vendedor lo cambia en una venta concreta, con la aceptación del comprador; la opción «Solo una» /
+«Tengo varias» va destacada junto al precio y «Solo una» viene marcada; tope de 20 unidades sin identidad verificada ni plan Empresa.
+- **Modelo (PR 1, #284):** `Publicacion.UnidadesDisponibles` (null = objeto único), `UnidadesApartadas`, `UnidadesVendidas` y el estado
+  `Agotada`; `Solicitud.Cantidad` y `Transaccion.Cantidad`. Aceptar aparta unidades; confirmar las dos partes las pasa a vendidas;
+  no concretar las devuelve; con una sola confirmación se descartan sin contarse. `PUT /publicaciones/{id}/existencias` activa,
+  repone y cambia el precio por unidad. Migración `PublicacionesConExistencias`.
+- **Pantallas (PR 2, #286):** bloque «¿Cuántas unidades vas a vender?» al publicar (`unidades` también en `CrearPublicacionRequest`),
+  precio por unidad, «Quedan N» y «N unidades vendidas», cantidad y total al solicitar, «Aceptar por $X» / «Cambiar precio para esta
+  venta», «Unidades y precio» (`ExistenciasModal`) y las ayudas de `shared/existencias.ts`.
+- **Ajuste de la venta aceptada (PR 3, #287):** `POST /solicitudes/{id}/ajuste`, `/ajuste/responder` y `/ajuste/retirar`; columnas
+  `AjusteCantidad`, `AjustePrecioCop`, `AjustePropuestoPorDuenio` y `Ajustes` (migración `AjusteDeVentaAceptada`); avisos
+  `SolicitudAjuste` y `SolicitudAjusteRespondido`.
+- **Textos (PR 4):** términos versión 2026-12-01, asistente y Centro de ayuda («¿Puedo vender varias unidades del mismo producto?»).
+- Pruebas: `ExistenciasTests` (unidades, precio, tope, ajuste), `existencias.spec.ts`, `existencias-modal.spec.ts`, `terminos.spec.ts`
+  y `frontend/e2e/existencias.spec.ts` (dos personas: publicar con varias unidades, comprar, aceptar, ajustar, entregar, contador).
+- **Pendiente del dueño:** cómo verificará su identidad un vendedor mientras no haya cobros (con los cobros apagados el plan Negocio
+  no se puede comprar y verificar exige cubrir todo el precio con Eco-Puntos); que el abogado revise el tope de 20 unidades y los
+  términos antes de fusionar el PR 4.
+
 ## Revisión de un plan externo de producto (2026-10-29)
 Se revisó un paquete de documentos con bloques de producto (impacto, fundaciones, empresas, monetización, retención) y roles.
 - **Adoptado como documentación:** `docs/METODOLOGIA-IMPACTO.md` (versión 1.0.0, la vigente, y lo previsto para la 2.0.0),
@@ -1090,7 +1111,9 @@ Los pasos 3 a 7 cambian textos legales: cada uno sube la versión y queda para r
     política debe nombrar las fotos del chat (privadas, sin metadatos) como dato tratado;
   - si el responsable debe inscribir las bases de datos en el RNBD (hoy no, por ser persona natural);
   - si nombrar a Groq (asistente), a Sentry (monitoreo de errores) y a Cloudflare (captcha Turnstile, desde el 2026-11-01)
-    como encargados exige subir la versión de la política (hoy no se subió).
+    como encargados exige subir la versión de la política (hoy no se subió);
+  - los términos versión 2026-12-01 (varias unidades de un producto, ajuste de una venta aceptada, contador informativo) y si el
+    tope de 20 unidades sin identidad verificada es razonable frente al art. 53 de la Ley 1480.
 - **Cuando haya contratos:** cobro recurrente con fuentes de pago de Wompi y factura electrónica automática con un proveedor.
 
 **Producto (por decidir):**
