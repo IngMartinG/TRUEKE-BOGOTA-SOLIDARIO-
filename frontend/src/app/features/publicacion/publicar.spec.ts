@@ -140,3 +140,85 @@ describe('Publicar desde «Tengo esto»', () => {
     expect(crear.mock.calls[0]![0].paraNecesidadId).toBeUndefined();
   });
 });
+
+describe('Unidades de una venta nueva', () => {
+  const entradas = { modo: 'Compra', titulo: 'Camisetas de algodón', categoria: '1' };
+  const venta = { modo: 'Compra', origenNuevo: 'mercancia', precioReferenciaCop: 10_000 };
+  const unidades = (el: HTMLElement) => el.querySelector('[data-bloque-unidades]');
+  const mostrarDetalles = (fixture: { detectChanges(): void }, c: Interno) => {
+    c.pasoMaximo.set(1);
+    c.paso.set(1);
+    fixture.detectChanges();
+  };
+
+  it('en una venta de mercancía nueva la opción es visible, junto al precio, y «Solo una» viene marcada', async () => {
+    const { fixture, c, el } = await montar(entradas, {}, venta);
+    fixture.detectChanges();
+    mostrarDetalles(fixture, c);
+    expect(unidades(el)?.textContent).toContain('¿Cuántas unidades vas a vender?');
+    expect(unidades(el)?.textContent).toContain('Solo una');
+    expect(unidades(el)?.textContent).toContain('Tengo varias');
+    const marcada = el.querySelector<HTMLInputElement>('input[formcontrolname="variasUnidades"]:checked');
+    expect(marcada?.closest('label')?.textContent).toContain('Solo una');
+    expect(el.querySelector('label[for="precio"]')?.textContent).toContain('Precio de venta');
+    expect(el.querySelector('#unidades')).toBeNull(); // el campo de cantidad solo aparece al elegir «varias»
+  });
+
+  it('una sola unidad no manda unidades', async () => {
+    const { c, crear } = await montar(entradas, {}, venta);
+    await c.publicar();
+    expect(crear.mock.calls[0]![0].unidades).toBeUndefined();
+  });
+
+  it('con «varias» pide la cantidad, el precio pasa a ser por unidad y se envían las unidades', async () => {
+    const { fixture, c, crear, el } = await montar(entradas, {}, { ...venta, variasUnidades: true, unidades: 20 });
+    fixture.detectChanges();
+    mostrarDetalles(fixture, c);
+    expect(el.querySelector('#unidades')).toBeTruthy();
+    expect(el.querySelector('label[for="precio"]')?.textContent).toContain('Precio por unidad');
+    await c.publicar();
+    expect(crear.mock.calls[0]![0].unidades).toBe(20);
+    expect(crear.mock.calls[0]![0].precioReferenciaCop).toBe(10_000);
+  });
+
+  it('con «varias» y sin cantidad no se publica', async () => {
+    const { fixture, c, crear } = await montar(entradas, {}, { ...venta, variasUnidades: true, unidades: null });
+    fixture.detectChanges();
+    await c.publicar();
+    expect(crear).not.toHaveBeenCalled();
+  });
+
+  it('un negocio con el plan vigente también elige cuántas unidades vende', async () => {
+    const vence = new Date(Date.now() + 86_400_000).toISOString();
+    const { fixture, c, el } = await montar(entradas, { tipoCuenta: 'Empresa', planVigenteHasta: vence }, { modo: 'Compra', precioReferenciaCop: 10_000 });
+    fixture.detectChanges();
+    mostrarDetalles(fixture, c);
+    expect(unidades(el)).toBeTruthy();
+  });
+
+  it('en lo usado, en un trueke o en algo que ya tenía sin usar no hay unidades', async () => {
+    for (const formulario of [
+      { ...venta, condicion: 'Usado', origenNuevo: null },
+      { ...venta, modo: 'Trueke' },
+      { ...venta, origenNuevo: 'sinUsar' },
+    ]) {
+      TestBed.resetTestingModule();
+      const { fixture, c, el, crear } = await montar(entradas, {}, formulario);
+      fixture.detectChanges();
+      mostrarDetalles(fixture, c);
+      expect(unidades(el)).toBeNull();
+      await c.publicar();
+      expect(crear.mock.calls[0]?.[0].unidades).toBeUndefined();
+    }
+  });
+
+  it('la revisión final repite lo elegido', async () => {
+    const { fixture, c, el } = await montar(entradas, {}, { ...venta, variasUnidades: true, unidades: 20 });
+    fixture.detectChanges();
+    c.pasoMaximo.set(4);
+    c.paso.set(4);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-resumen-unidades]')?.textContent).toContain('20 unidades');
+    expect(el.textContent).toContain('Precio por unidad');
+  });
+});

@@ -345,6 +345,35 @@ public class ExistenciasTests
         })));
     }
 
+    [Fact]
+    public async Task Publicar_una_venta_de_mercancia_nueva_con_unidades_las_activa_en_un_solo_paso()
+    {
+        using var e = new EntornoNegocio();
+        var duenio = (await e.RegistrarAsync("creaUnidades")).Usuario.Id;
+
+        CrearPublicacionRequest Peticion(CondicionDto condicion, bool mercancia, int? unidades, string titulo)
+            => new()
+            {
+                Titulo = titulo, Descripcion = "Talla M, color azul", CategoriaId = 1, Modo = ModoDto.Compra, PrecioReferenciaCop = Precio,
+                Condicion = condicion, Localidad = "Kennedy", EsMercanciaNueva = mercancia, Unidades = unidades
+            };
+        Task<PublicacionDto> Crear(CrearPublicacionRequest r) => e.EnScopeAsync<IPublicacionService, PublicacionDto>(s => s.CrearAsync(duenio, r));
+
+        var conUnidades = await Crear(Peticion(CondicionDto.Nuevo, true, 12, "Camisetas nuevas"));
+        Assert.Equal((12, 0, 0), (conUnidades.UnidadesDisponibles, conUnidades.UnidadesApartadas, conUnidades.UnidadesVendidas));
+        Assert.Equal("Disponible", conUnidades.Estado);
+        Assert.Null((await Crear(Peticion(CondicionDto.Nuevo, true, null, "Gorra nueva"))).UnidadesDisponibles); // sin unidades, objeto único
+
+        // Con unidades, solo una venta de mercancía nueva; lo demás se rechaza completo (no queda una publicación a medias).
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => Crear(Peticion(CondicionDto.Usado, false, 3, "Bicicleta usada")));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => Crear(Peticion(CondicionDto.Nuevo, false, 3, "Regalo sin usar")));
+        Assert.DoesNotContain("Bicicleta usada", (await e.EnScopeAsync<IPublicacionService, IReadOnlyList<PublicacionDto>>(s => s.ListarMiasAsync(duenio))).Select(p => p.Titulo));
+
+        // Sin identidad verificada rige el mismo tope de unidades: ya tiene 13 (12 + 1), solo caben 7 más.
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => Crear(Peticion(CondicionDto.Nuevo, true, 8, "Medias nuevas")));
+        Assert.Equal(7, (await Crear(Peticion(CondicionDto.Nuevo, true, 7, "Medias nuevas"))).UnidadesDisponibles);
+    }
+
     // ---------- Entidad ----------
 
     private static Publicacion NuevaVenta(string titulo = "Camiseta de algodón", bool mercancia = true, int unidades = 10)

@@ -270,6 +270,12 @@ public sealed class CrearPublicacionRequest
     [MaxLength(5)] public List<string>? Imagenes { get; init; }
     /// <summary>Solo en Compra: la venta también acepta trueke (quien la pide puede ofrecer hasta 3 objetos suyos en lugar de pagar).</summary>
     public bool AceptaTrueke { get; init; }
+    /// <summary>
+    /// Solo al CREAR una venta (Compra) de mercancía nueva, y opcional: cuántas unidades tiene. Con ellas la publicación sigue en el
+    /// catálogo mientras queden, y el precio es por unidad. Sin él es un objeto único. Al editar se ignora: las unidades se
+    /// reponen o corrigen con PUT /publicaciones/{id}/existencias.
+    /// </summary>
+    [Range(1, 9_999)] public int? Unidades { get; init; }
     /// <summary>Opcional: peso aproximado en kg (entre 0,05 y 500). Sin él, el impacto usa el peso típico de la categoría.</summary>
     [Range(0.05, 500)] public decimal? PesoEstimadoKg { get; init; }
     /// <summary>Opcional: material principal. Sin él, el impacto usa el material típico de la categoría.</summary>

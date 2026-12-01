@@ -8057,6 +8057,8 @@ export interface components {
             longitud?: number | null;
             imagenes?: string[] | null;
             aceptaTrueke?: boolean;
+            /** Format: int32 */
+            unidades?: number | null;
             /** Format: double */
             pesoEstimadoKg?: number | null;
             material?: components["schemas"]["MaterialDto"];

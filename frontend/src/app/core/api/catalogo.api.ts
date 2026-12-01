@@ -10,6 +10,7 @@ import type {
   ComentarioDto,
   ComentarioDtoPaginaDto,
   CondicionDto,
+  ConfigurarExistenciasRequest,
   CrearPublicacionRequest,
   EstadisticasPublicacionDto,
   GuardarBusquedaRequest,
@@ -82,6 +83,9 @@ export class CatalogoApi {
     this.api.post<void>(`/publicaciones/${seg(id)}/cancelar`, { motivo });
   destacarGratis = (id: string) => this.api.post<void>(`/publicaciones/${seg(id)}/destacar-gratis`);
   impulsar = (id: string) => this.api.post<PublicacionDto>(`/publicaciones/${seg(id)}/impulsar`, {}, { silencioso: true });
+  /** Solo el dueño de una venta de mercancía nueva: activa las unidades, repone o corrige las libres y cambia el precio por unidad. */
+  configurarExistencias = (id: string, r: ConfigurarExistenciasRequest) =>
+    this.api.put<PublicacionDto>(`/publicaciones/${seg(id)}/existencias`, r, { silencioso: true });
   /** "¿Sigue disponible?": confirma que sí, o reactiva la publicación si ya se pausó. */
   sigueDisponible = (id: string) => this.api.post<PublicacionDto>(`/publicaciones/${seg(id)}/sigue-disponible`, {}, { silencioso: true });
   estadisticas = (id: string) => this.api.get<EstadisticasPublicacionDto>(`/publicaciones/${seg(id)}/estadisticas`);

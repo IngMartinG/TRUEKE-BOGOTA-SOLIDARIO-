@@ -16,6 +16,7 @@ import { urlCompartirPublicacion } from '../../core/entorno';
 import { FavoritosService } from '../../core/favoritos.service';
 import { mensajeDe } from '../../core/http/problema';
 import { SesionService } from '../../core/sesion.service';
+import { conExistencias, puedeActivarExistencias, textoUnidades, textoVendidas, totalVenta } from '../../shared/existencias';
 import { miniatura, urlPublica, usarOriginal } from '../../shared/imagenes';
 import { CopPipe, FechaPipe, HacePipe } from '../../shared/pipes';
 import { Avatar } from '../../shared/ui/avatar';
@@ -32,6 +33,7 @@ import { Mapa } from '../../shared/ui/mapa';
 import { PuntosEncuentro } from '../../shared/ui/puntos-encuentro';
 import { SelectorObjetos } from '../../shared/ui/selector-objetos';
 import { ComplementoDinero, cuerpoComplemento } from '../../shared/ui/complemento-dinero';
+import { ExistenciasModal } from '../../shared/ui/existencias-modal';
 import { Modal } from '../../shared/ui/modal';
 import { Comentarios } from './comentarios';
 import { Volver } from '../../shared/ui/volver';
@@ -55,6 +57,7 @@ import { Volver } from '../../shared/ui/volver';
     Comentarios,
     SelectorObjetos,
     ComplementoDinero,
+    ExistenciasModal,
     CopPipe,
     HacePipe,
     FechaPipe,
@@ -128,7 +131,20 @@ import { Volver } from '../../shared/ui/volver';
 
               <div class="mt-4">
                 @if (p.modo === 'Compra' && p.precioReferenciaCop) {
-                  <p class="font-display text-3xl font-extrabold text-cielo-700 dark:text-cielo-100">{{ p.precioReferenciaCop | cop }}</p>
+                  <p class="font-display text-3xl font-extrabold text-cielo-700 dark:text-cielo-100">
+                    {{ p.precioReferenciaCop | cop }}@if (conStock()) {<span class="ml-1.5 font-sans text-base font-semibold text-tenue">por unidad</span>}
+                  </p>
+                  @if (conStock()) {
+                    <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold" data-existencias>
+                      <span class="flex items-center gap-1.5" [class]="p.unidadesDisponibles ? 'text-bosque-700 dark:text-bosque-300' : 'text-tierra-600 dark:text-tierra-500'">
+                        <app-icono nombre="paquete" [tamano]="16" />
+                        {{ p.unidadesDisponibles ? (p.unidadesDisponibles === 1 ? 'Queda 1 unidad' : 'Quedan ' + p.unidadesDisponibles + ' unidades') : 'Agotado por ahora' }}
+                      </span>
+                      @if (vendidas()) {
+                        <span class="text-tenue" data-vendidas>{{ vendidas() }}</span>
+                      }
+                    </p>
+                  }
                 } @else if (p.modo === 'Donacion') {
                   <p class="font-display text-3xl font-extrabold text-tierra-600 dark:text-tierra-500">Gratis · donación</p>
                 } @else {
@@ -173,6 +189,18 @@ import { Volver } from '../../shared/ui/volver';
                   <a [routerLink]="['/intercambios']" [queryParams]="{ tab: 'recibidas' }" class="btn btn-primario btn-lg w-full">
                     <app-icono nombre="apreton" [tamano]="20" /> Ver solicitudes recibidas
                   </a>
+                  @if (conStock() && (p.estado === 'Disponible' || p.estado === 'Agotada')) {
+                    <div class="rounded-2xl border-2 border-cielo-600/40 bg-cielo-50/50 p-3 dark:bg-cielo-700/15" data-panel-unidades>
+                      <p class="text-sm"><strong>{{ p.unidadesDisponibles }}</strong> disponibles · <strong>{{ p.unidadesApartadas ?? 0 }}</strong> apartadas · <strong>{{ p.unidadesVendidas ?? 0 }}</strong> vendidas</p>
+                      <button type="button" class="btn btn-secundario btn-sm mt-2 w-full" (click)="existenciasAbiertas.set(true)">
+                        <app-icono nombre="paquete" [tamano]="14" />Unidades y precio
+                      </button>
+                    </div>
+                  } @else if (puedeActivar()) {
+                    <button type="button" class="btn btn-secundario w-full" (click)="existenciasAbiertas.set(true)" data-activar-unidades>
+                      <app-icono nombre="paquete" [tamano]="16" />Vender varias unidades
+                    </button>
+                  }
                   @if (p.estado === 'Disponible') {
                     @if (!p.destacada) {
                       @if ((sesion.usuario()?.destacadosGratisRestantes ?? 0) > 0) {
@@ -233,6 +261,7 @@ import { Volver } from '../../shared/ui/volver';
                     @switch (p.estado) {
                       @case ('EnNegociacion') { El dueño está concretando con otra persona. Guárdalo en favoritos: si no se concreta, vuelve a estar disponible. }
                       @case ('Intercambiada') { ¡Este objeto ya encontró un nuevo hogar! }
+                      @case ('Agotada') { Se agotaron las unidades por ahora. Guárdala en favoritos: si el vendedor repone, vuelve a estar disponible. }
                       @default { Esta publicación ya no está disponible. }
                     }
                   </p>
@@ -395,6 +424,30 @@ import { Volver } from '../../shared/ui/volver';
             <textarea id="mensaje-solicitud" name="mensaje" class="entrada" maxlength="500" required [(ngModel)]="mensaje" [placeholder]="sugerencia()"></textarea>
             <p class="ayuda">{{ ofreceObjetos() ? 'Cuenta qué ofreces a cambio.' : 'Preséntate y di cuándo podrías recogerlo.' }} No compartas tu teléfono: el chat se abre al aceptar.</p>
           </div>
+          @if (conStock()) {
+            <div class="campo" data-cantidad>
+              <label for="cantidad-solicitud" class="etiqueta">¿Cuántas unidades quieres?</label>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="btn btn-secundario btn-icono !size-11 border border-borde" (click)="cambiarCantidad(-1)" [disabled]="cantidad() <= 1" aria-label="Una unidad menos">
+                  <app-icono nombre="menos" [tamano]="18" />
+                </button>
+                <input id="cantidad-solicitud" name="cantidad" type="number" inputmode="numeric" min="1" [max]="p.unidadesDisponibles ?? 1" step="1"
+                  class="entrada w-24 text-center tabular-nums" [ngModel]="cantidad()" (ngModelChange)="cantidad.set($event)" aria-describedby="ayuda-cantidad" />
+                <button type="button" class="btn btn-secundario btn-icono !size-11 border border-borde" (click)="cambiarCantidad(1)" [disabled]="cantidad() >= (p.unidadesDisponibles ?? 1)" aria-label="Una unidad más">
+                  <app-icono nombre="mas" [tamano]="18" />
+                </button>
+                <span id="ayuda-cantidad" class="text-sm text-tenue">{{ p.unidadesDisponibles === 1 ? 'Queda 1' : 'Quedan ' + p.unidadesDisponibles }}</span>
+              </div>
+              @if (!cantidadValida()) {
+                <p class="error-campo" role="alert">Elige entre 1 y {{ p.unidadesDisponibles }} unidades.</p>
+              } @else if (!ofreceObjetos()) {
+                <p class="mt-2 rounded-xl bg-superficie-2 p-3 text-sm" aria-live="polite" data-total>
+                  <strong class="tabular-nums">{{ cantidad() }} × {{ p.precioReferenciaCop | cop }} = {{ totalSolicitud() | cop }}</strong>
+                  <span class="block text-xs text-tenue">Precio por unidad. Se paga en persona al entregar.</span>
+                </p>
+              }
+            </div>
+          }
           @if (p.modo === 'Compra' && p.aceptaTrueke) {
             <fieldset>
               <legend class="etiqueta mb-2">¿Cómo lo quieres?</legend>
@@ -427,6 +480,10 @@ import { Volver } from '../../shared/ui/volver';
               <app-complemento-dinero [(monto)]="complementoMonto" [(loPagoYo)]="complementoLoPagoYo"
                 [otraPersona]="p.propietario?.nombre ?? 'el dueño'" idBase="complemento-solicitud" />
             }
+          } @else if (conStock()) {
+            <p class="text-xs text-tenue" data-rebaja>
+              ¿Pides varias y quieres una rebaja? Cuéntaselo en tu mensaje: el vendedor puede cambiar el precio de esta venta.
+            </p>
           } @else if (p.modo === 'Compra' && p.precioReferenciaCop) {
             <div class="campo">
               <label for="precio-propuesto" class="etiqueta">¿Propones otro precio? <span class="font-normal text-tenue">(opcional)</span></label>
@@ -445,7 +502,7 @@ import { Volver } from '../../shared/ui/volver';
         <div pie class="flex justify-end gap-2 border-t border-borde p-4">
           <button type="button" class="btn btn-fantasma" (click)="solicitudAbierta.set(false)">Cancelar</button>
           <button type="submit" form="form-solicitud" class="btn btn-primario"
-            [disabled]="!mensaje().trim() || trabajando() || (forma() === 'trueke' && !ofrecidas().length)">
+            [disabled]="!mensaje().trim() || trabajando() || !cantidadValida() || (forma() === 'trueke' && !ofrecidas().length)">
             <app-icono nombre="enviar" [tamano]="16" /> {{ trabajando() ? 'Enviando…' : 'Enviar solicitud' }}
           </button>
         </div>
@@ -476,6 +533,10 @@ import { Volver } from '../../shared/ui/volver';
       </app-modal>
 
       <app-denunciar [(abierto)]="denunciaAbierta" tipo="Publicacion" [objetivoId]="p.id!" />
+
+      @if (p.esMia) {
+        <app-existencias-modal [(abierto)]="existenciasAbiertas" [publicacion]="p" (guardado)="recurso.reload()" />
+      }
     }
 
     @if (p(); as pv) {
@@ -528,6 +589,20 @@ export default class Detalle {
   protected readonly favorita = computed(() => this.favoritos.esFavorita(this.p()?.id, this.p()?.esFavorita));
   protected readonly condicion = computed(() => infoCondicion(this.p()?.condicion));
   protected readonly origen = computed(() => infoOrigen(this.p()));
+  /** Vende por unidades: sigue en el catálogo mientras queden y el precio es por unidad. */
+  protected readonly conStock = computed(() => conExistencias(this.p()));
+  protected readonly vendidas = computed(() => textoVendidas(this.p()));
+  protected readonly puedeActivar = computed(() => puedeActivarExistencias(this.p()));
+  protected readonly existenciasAbiertas = signal(false);
+  protected readonly textoUnidades = textoUnidades;
+  /** Unidades que se piden (solo en una publicación con existencias). */
+  protected readonly cantidad = signal(1);
+  protected readonly cantidadValida = computed(() => {
+    const n = this.cantidad();
+    const libres = this.p()?.unidadesDisponibles;
+    return !this.conStock() || (Number.isInteger(n) && n >= 1 && n <= (libres ?? 1));
+  });
+  protected readonly totalSolicitud = computed(() => totalVenta(this.p()?.precioReferenciaCop, this.cantidad()));
   private readonly politica = toSignal(this.cuentaApi.politica$.pipe(catchError(() => of(null))), { initialValue: null });
   protected readonly puntosImpulsar = computed(() => this.politica()?.puntosImpulsar ?? 20);
   protected readonly puedeImpulsar = computed(() => {
@@ -620,8 +695,14 @@ export default class Detalle {
       return;
     }
     this.errorSolicitud.set(null);
+    this.cantidad.set(1);
     this.solicitudAbierta.set(true);
     if (this.ofreceObjetos()) void this.cargarMisObjetos();
+  }
+
+  protected cambiarCantidad(delta: number): void {
+    const libres = this.p()?.unidadesDisponibles ?? 1;
+    this.cantidad.update((n) => Math.min(Math.max((Number(n) || 1) + delta, 1), libres));
   }
 
   protected elegirForma(forma: 'comprar' | 'trueke'): void {
@@ -655,7 +736,9 @@ export default class Detalle {
           publicacionId: p.id,
           mensaje,
           publicacionesOfrecidasIds: this.ofreceObjetos() ? this.ofrecidas() : null,
-          precioPropuestoCop: p.modo === 'Compra' && !this.ofreceObjetos() && precio && precio > 0 ? Math.round(precio) : null,
+          // En una publicación con existencias el precio es el publicado (por unidad): quien compra solo elige cuántas.
+          precioPropuestoCop: p.modo === 'Compra' && !this.conStock() && !this.ofreceObjetos() && precio && precio > 0 ? Math.round(precio) : null,
+          cantidad: this.conStock() ? this.cantidad() : null,
           ...(this.ofreceObjetos() && this.ofrecidas().length ? cuerpoComplemento(this.complementoMonto(), this.complementoLoPagoYo(), false) : {}),
         }),
       );

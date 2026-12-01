@@ -9619,6 +9619,13 @@
           "aceptaTrueke": {
             "type": "boolean"
           },
+          "unidades": {
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "pesoEstimadoKg": {
             "maximum": 500,
             "minimum": 0.05,

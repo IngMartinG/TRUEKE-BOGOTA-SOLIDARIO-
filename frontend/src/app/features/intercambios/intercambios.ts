@@ -19,7 +19,8 @@ import { Modal } from '../../shared/ui/modal';
 import { Icono } from '../../shared/ui/icono';
 import { SelectorObjetos } from '../../shared/ui/selector-objetos';
 import { ComplementoDinero, cuerpoComplemento } from '../../shared/ui/complemento-dinero';
-import { cop } from '../../shared/pipes';
+import { textoUnidades, totalVenta } from '../../shared/existencias';
+import { cop, CopPipe } from '../../shared/pipes';
 import { TarjetaSolicitud, type AccionSolicitud } from './tarjeta-solicitud';
 import { Volver } from '../../shared/ui/volver';
 
@@ -27,7 +28,7 @@ type Pestana = 'recibidas' | 'enviadas';
 const TIPOS_SOLICITUD = /^(Solicitud|Entrega|Intercambio|Calificacion)/;
 
 @Component({
-  imports: [Volver, FormsModule, RouterLink, TarjetaSolicitud, EstadoVacio, Modal, Estrellas, Icono, SelectorObjetos, ComplementoDinero],
+  imports: [Volver, FormsModule, RouterLink, TarjetaSolicitud, EstadoVacio, Modal, Estrellas, Icono, SelectorObjetos, ComplementoDinero, CopPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="contenedor max-w-4xl py-8 sm:py-10">
@@ -147,7 +148,7 @@ const TIPOS_SOLICITUD = /^(Solicitud|Entrega|Intercambio|Calificacion)/;
     </app-modal>
 
     <!-- Contraofertar: otro precio (Compra) u otros objetos de quien solicita (Trueke); en una venta que acepta trueke, cualquiera -->
-    <app-modal [(abierto)]="contraofertaAbierta" titulo="Hacer una contraoferta" [subtitulo]="subtituloContraoferta()">
+    <app-modal [(abierto)]="contraofertaAbierta" [titulo]="tituloContraoferta()" [subtitulo]="subtituloContraoferta()">
       <form id="form-contraoferta" (ngSubmit)="enviarContraoferta()" class="space-y-4">
         @if (contraoferta()?.publicacionAceptaTrueke) {
           <fieldset>
@@ -164,7 +165,37 @@ const TIPOS_SOLICITUD = /^(Solicitud|Entrega|Intercambio|Calificacion)/;
             </div>
           </fieldset>
         }
-        @if (modoContraoferta() === 'Compra') {
+        @if (modoContraoferta() === 'Compra' && contraoferta()?.publicacionConExistencias) {
+          <div class="space-y-4" data-contraoferta-unidades>
+            @if (contraoferta()?.soyDuenio) {
+              <div class="campo">
+                <label for="precio-unidad-contraoferta" class="etiqueta">Precio por unidad para esta venta</label>
+                <div class="relative">
+                  <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-tenue" aria-hidden="true">$</span>
+                  <input id="precio-unidad-contraoferta" name="precio-unidad" type="number" inputmode="numeric" min="1" step="1" required class="entrada pl-7"
+                    [ngModel]="precioContraoferta()" (ngModelChange)="precioContraoferta.set($event)" aria-describedby="ayuda-precio-unidad" />
+                </div>
+                <p id="ayuda-precio-unidad" class="ayuda">
+                  Hoy la publicación está en {{ contraoferta()?.precioPublicadoCop | cop }} por unidad. Este cambio es solo para esta venta y el comprador debe aceptarlo.
+                </p>
+              </div>
+            } @else {
+              <p class="rounded-xl bg-superficie-2 p-3 text-sm">
+                Precio por unidad: <strong>{{ contraoferta()?.precioPropuestoCop | cop }}</strong>. Solo el vendedor lo cambia; si quieres una rebaja, pídela por el chat.
+              </p>
+            }
+            <div class="campo">
+              <label for="cantidad-contraoferta" class="etiqueta">Unidades</label>
+              <input id="cantidad-contraoferta" name="cantidad" type="number" inputmode="numeric" min="1" max="9999" step="1" required class="entrada w-28 tabular-nums"
+                [ngModel]="cantidadContraoferta()" (ngModelChange)="cantidadContraoferta.set($event)" />
+            </div>
+            @if (totalContraoferta() > 0) {
+              <p class="rounded-xl bg-superficie-2 p-3 text-sm" aria-live="polite">
+                <strong class="tabular-nums">{{ cantidadContraoferta() }} × {{ precioContraoferta() | cop }} = {{ totalContraoferta() | cop }}</strong>
+              </p>
+            }
+          </div>
+        } @else if (modoContraoferta() === 'Compra') {
           <div class="campo">
             <label for="precio-contraoferta" class="etiqueta">Precio que propones</label>
             <div class="relative">
@@ -200,7 +231,7 @@ const TIPOS_SOLICITUD = /^(Solicitud|Entrega|Intercambio|Calificacion)/;
       <div pie class="flex justify-end gap-2 border-t border-borde p-4">
         <button type="button" class="btn btn-fantasma" (click)="contraofertaAbierta.set(false)">Volver</button>
         <button type="submit" form="form-contraoferta" class="btn btn-primario" [disabled]="!contraofertaValida() || ocupado()">
-          <app-icono nombre="repeat" [tamano]="16" />Enviar contraoferta
+          <app-icono nombre="repeat" [tamano]="16" />{{ porUnidadesContraoferta() ? 'Enviar cambio' : 'Enviar contraoferta' }}
         </button>
       </div>
     </app-modal>
@@ -290,8 +321,18 @@ export default class Intercambios {
       return {
         titulo: '¿Aceptar la contraoferta?',
         subtitulo: `${objeto} · con ${otra}`,
-        cuerpo: 'El acuerdo queda cerrado con esta propuesta y la publicación se reserva para ti. Coordinen la entrega por el chat.',
+        cuerpo: s?.publicacionConExistencias
+          ? 'El acuerdo queda cerrado con esta propuesta y se apartan tus unidades. Coordinen la entrega por el chat.'
+          : 'El acuerdo queda cerrado con esta propuesta y la publicación se reserva para ti. Coordinen la entrega por el chat.',
         boton: 'Aceptar contraoferta',
+      };
+    const unidades = (s?.publicacionConExistencias ?? false) ? textoUnidades(s?.cantidad) : null;
+    if (this.accionConfirmar() === 'aceptar' && unidades)
+      return {
+        titulo: `¿Aceptar a ${otra}?`,
+        subtitulo: `${objeto} · ${unidades} por ${cop(totalVenta(s?.precioPropuestoCop, s?.cantidad))}`,
+        cuerpo: `Se apartan ${unidades} para esta persona y la publicación sigue a la venta mientras queden unidades. Las demás solicitudes siguen pendientes.`,
+        boton: `Aceptar por ${cop(totalVenta(s?.precioPropuestoCop, s?.cantidad))}`,
       };
     if (this.accionConfirmar() === 'aceptar')
       return {
@@ -301,7 +342,8 @@ export default class Intercambios {
         boton: 'Aceptar y reservar',
       };
     return {
-      titulo: s?.soyDuenio ? '¿Ya entregaste el objeto?' : '¿Ya tienes el objeto en tus manos?',
+      titulo: unidades ? (s?.soyDuenio ? `¿Ya entregaste las ${unidades}?` : `¿Ya tienes las ${unidades} en tus manos?`)
+        : s?.soyDuenio ? '¿Ya entregaste el objeto?' : '¿Ya tienes el objeto en tus manos?',
       subtitulo: `${objeto} · con ${otra}`,
       cuerpo: 'Confirma solo cuando el intercambio ya haya ocurrido: esto no se puede deshacer. Cuando ambas partes confirmen, los dos reciben sus Eco-Puntos.',
       boton: 'Sí, confirmar entrega',
@@ -355,6 +397,9 @@ export default class Intercambios {
   protected readonly contraofertaAbierta = signal(false);
   protected readonly contraoferta = signal<SolicitudDto | null>(null);
   protected readonly precioContraoferta = signal<number | null>(null);
+  /** Publicación con existencias: unidades de la contraoferta (el precio por unidad solo lo cambia el vendedor). */
+  protected readonly cantidadContraoferta = signal<number | null>(null);
+  protected readonly totalContraoferta = computed(() => totalVenta(this.precioContraoferta(), this.cantidadContraoferta()));
   /** Publicaciones disponibles de quien solicita (null = cargando). */
   protected readonly objetosContraoferta = signal<PublicacionDto[] | null>(null);
   protected readonly seleccionContraoferta = signal<string[]>([]);
@@ -362,6 +407,14 @@ export default class Intercambios {
   protected readonly complementoContraoferta = signal<number | null>(null);
   protected readonly complementoLoPagoYoContraoferta = signal(true);
   protected readonly errorContraoferta = signal<string | null>(null);
+  /** Una venta por unidades se negocia con sus propias palabras: el vendedor cambia el precio; quien compra, las unidades. */
+  protected readonly porUnidadesContraoferta = computed(() => {
+    const s = this.contraoferta();
+    return !!s?.publicacionConExistencias && s.modo === 'Compra';
+  });
+  protected readonly tituloContraoferta = computed(() =>
+    !this.porUnidadesContraoferta() ? 'Hacer una contraoferta' : this.contraoferta()?.soyDuenio ? 'Cambiar el precio de esta venta' : 'Cambiar las unidades',
+  );
   protected readonly subtituloContraoferta = computed(() => {
     const s = this.contraoferta();
     const otra = (s?.soyDuenio ? s.solicitante?.nombre : s?.propietario?.nombre) ?? 'la otra persona';
@@ -387,6 +440,13 @@ export default class Intercambios {
   /** Repetir la propuesta vigente no vale; cambiar de precio a objetos (o al revés) sí. */
   protected readonly contraofertaValida = computed(() => {
     const s = this.contraoferta();
+    if (this.modoContraoferta() === 'Compra' && s?.publicacionConExistencias) {
+      const precio = this.precioContraoferta();
+      const cantidad = this.cantidadContraoferta();
+      const valida = !!precio && precio >= 1 && !!cantidad && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= 9_999;
+      // Repetir la propuesta vigente no vale: tiene que cambiar el precio (solo el vendedor) o las unidades.
+      return valida && (Math.round(precio!) !== s.precioPropuestoCop || cantidad !== (s.cantidad ?? 1));
+    }
     if (this.modoContraoferta() === 'Compra') {
       const p = this.precioContraoferta();
       return !!p && p > 0 && (s?.modo !== 'Compra' || Math.round(p) !== (s.precioPropuestoCop ?? s.precioPublicadoCop));
@@ -494,7 +554,9 @@ export default class Intercambios {
   private abrirContraoferta(s: SolicitudDto): void {
     this.contraoferta.set(s);
     this.errorContraoferta.set(null);
-    this.precioContraoferta.set(null);
+    // Con existencias parte de la propuesta vigente (precio por unidad y unidades); si no, el precio se escribe desde cero.
+    this.precioContraoferta.set(s.publicacionConExistencias ? (s.precioPropuestoCop ?? s.precioPublicadoCop ?? null) : null);
+    this.cantidadContraoferta.set(s.publicacionConExistencias ? (s.cantidad ?? 1) : null);
     this.seleccionContraoferta.set((s.ofrecidas ?? []).map((o) => o.id!));
     // Arranca con el dinero de la propuesta vigente (si lo hay), expresado desde quien contraoferta
     const hay = s.modo === 'Trueke' && !!s.complementoCop;
@@ -528,7 +590,13 @@ export default class Intercambios {
   protected async enviarContraoferta(): Promise<void> {
     const s = this.contraoferta();
     if (!s?.id || !this.contraofertaValida()) return;
-    const cuerpo = this.modoContraoferta() === 'Compra'
+    const cuerpo = this.modoContraoferta() === 'Compra' && s.publicacionConExistencias
+      ? {
+          // Quien compra no manda precio: el servidor conserva el vigente y solo cambia las unidades.
+          ...(s.soyDuenio ? { precioPropuestoCop: Math.round(this.precioContraoferta()!) } : {}),
+          cantidad: this.cantidadContraoferta()!,
+        }
+      : this.modoContraoferta() === 'Compra'
       ? { precioPropuestoCop: Math.round(this.precioContraoferta()!) }
       : { publicacionesOfrecidasIds: this.seleccionContraoferta(),
         ...cuerpoComplemento(this.complementoContraoferta(), this.complementoLoPagoYoContraoferta(), !!s.soyDuenio) };
@@ -538,7 +606,7 @@ export default class Intercambios {
       await firstValueFrom(this.api.contraofertar(s.id, cuerpo));
       this.contraofertaAbierta.set(false);
       const otra = (s.soyDuenio ? s.solicitante?.nombre : s.propietario?.nombre) ?? 'la otra persona';
-      this.avisos.exito('Contraoferta enviada', `Ahora le toca responder a ${otra}. Te avisaremos.`);
+      this.avisos.exito(s.publicacionConExistencias && s.modo === 'Compra' ? 'Cambio enviado' : 'Contraoferta enviada', `Ahora le toca responder a ${otra}. Te avisaremos.`);
       this.recargar();
     } catch (e) {
       this.errorContraoferta.set(mensajeDe(e));

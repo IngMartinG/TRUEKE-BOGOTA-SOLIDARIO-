@@ -172,6 +172,7 @@ export const ETIQUETA_ESTADO_PUBLICACION: Record<string, string> = {
   Intercambiada: 'Intercambiada',
   Cancelada: 'Cancelada',
   Pausada: 'Pausada',
+  Agotada: 'Agotada',
 };
 
 export const ETIQUETA_ESTADO_SOLICITUD: Record<string, { texto: string; clase: string }> = {

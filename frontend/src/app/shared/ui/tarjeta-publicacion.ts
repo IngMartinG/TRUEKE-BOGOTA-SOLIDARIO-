@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { infoOrigen, type PublicacionDto } from '../../api/tipos';
 import { FavoritosService } from '../../core/favoritos.service';
+import { conExistencias, resumenExistencias } from '../existencias';
 import { CopPipe, HacePipe } from '../pipes';
 import { Icono } from './icono';
 import { ImagenPublicacion } from './imagen-publicacion';
@@ -53,7 +54,7 @@ import { InsigniaModo } from './insignia-modo';
         }
         @if (p.estado && p.estado !== 'Disponible') {
           <span class="absolute right-3 bottom-3 insignia bg-bosque-950/80 text-white backdrop-blur">
-            {{ p.estado === 'EnNegociacion' ? 'Reservada' : p.estado === 'Intercambiada' ? 'Intercambiada' : 'No disponible' }}
+            {{ p.estado === 'EnNegociacion' ? 'Reservada' : p.estado === 'Intercambiada' ? 'Intercambiada' : p.estado === 'Agotada' ? 'Agotado' : 'No disponible' }}
           </span>
         } @else if ((p.interesados ?? 0) > 0) {
           <span class="absolute right-3 bottom-3 insignia bg-bosque-950/80 text-white backdrop-blur">
@@ -92,7 +93,12 @@ import { InsigniaModo } from './insignia-modo';
         <!-- El precio va en su propia línea: en celular, con dos tarjetas por fila, la fecha al lado lo dejaba sin espacio -->
         <div class="mt-auto pt-2">
           @if (p.modo === 'Compra' && p.precioReferenciaCop) {
-            <p class="font-display text-lg font-extrabold whitespace-nowrap text-cielo-700 dark:text-cielo-100">{{ p.precioReferenciaCop | cop }}</p>
+            <p class="font-display text-lg font-extrabold whitespace-nowrap text-cielo-700 dark:text-cielo-100">
+              {{ p.precioReferenciaCop | cop }}@if (conStock()) {<span class="ml-1 text-xs font-semibold text-tenue">por unidad</span>}
+            </p>
+            @if (resumen()) {
+              <p class="text-xs font-semibold text-bosque-700 dark:text-bosque-300" data-existencias>{{ resumen() }}</p>
+            }
           } @else if (p.modo === 'Donacion') {
             <p class="font-display text-lg font-extrabold text-tierra-600 dark:text-tierra-500">Gratis</p>
           } @else {
@@ -121,6 +127,9 @@ export class TarjetaPublicacion {
     this.favoritos.esFavorita(this.publicacion().id, this.publicacion().esFavorita),
   );
   protected readonly origen = computed(() => infoOrigen(this.publicacion()));
+  protected readonly conStock = computed(() => conExistencias(this.publicacion()));
+  /** "Quedan 15 · 5 vendidas" (vacío si es un objeto único). */
+  protected readonly resumen = computed(() => resumenExistencias(this.publicacion()));
   /** "Medellín, Antioquia" → "Medellín"; "Bogotá, D.C." → "Bogotá". */
   protected readonly ciudad = computed(() => (this.publicacion().municipio ?? '').split(',')[0]?.trim() ?? '');
 }

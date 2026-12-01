@@ -8,8 +8,10 @@ import { CuentaApi } from '../../core/api/cuenta.api';
 import { AvisosService } from '../../core/avisos.service';
 import { mensajeDe } from '../../core/http/problema';
 import { SesionService } from '../../core/sesion.service';
+import { conExistencias, puedeActivarExistencias } from '../../shared/existencias';
 import { CopPipe, FechaPipe, HacePipe, NumeroPipe } from '../../shared/pipes';
 import { EstadoVacio } from '../../shared/ui/estado-vacio';
+import { ExistenciasModal } from '../../shared/ui/existencias-modal';
 import { Icono } from '../../shared/ui/icono';
 import { ImagenPublicacion } from '../../shared/ui/imagen-publicacion';
 import { InsigniaModo } from '../../shared/ui/insignia-modo';
@@ -19,7 +21,7 @@ import { Volver } from '../../shared/ui/volver';
 type Filtro = 'activas' | 'negociacion' | 'cerradas';
 
 @Component({
-  imports: [Volver, RouterLink, Icono, ImagenPublicacion, InsigniaModo, EstadoVacio, Modal, CopPipe, HacePipe, FechaPipe, NumeroPipe],
+  imports: [Volver, RouterLink, Icono, ImagenPublicacion, InsigniaModo, EstadoVacio, ExistenciasModal, Modal, CopPipe, HacePipe, FechaPipe, NumeroPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="contenedor py-8 sm:py-10">
@@ -79,9 +81,20 @@ type Filtro = 'activas' | 'negociacion' | 'cerradas';
                   <p class="text-xs text-tenue">
                     {{ p.localidad }}, {{ p.municipio }} · publicada {{ p.fechaPublicacion | hace }}
                     @if (p.precioReferenciaCop) {
-                      · {{ p.precioReferenciaCop | cop }}
+                      · {{ p.precioReferenciaCop | cop }}{{ conStock(p) ? ' por unidad' : '' }}
                     }
                   </p>
+                  @if (conStock(p)) {
+                    <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-semibold" data-existencias>
+                      <span class="flex items-center gap-1" [class]="p.unidadesDisponibles ? 'text-bosque-700 dark:text-bosque-300' : 'text-tierra-600 dark:text-tierra-500'">
+                        <app-icono nombre="paquete" [tamano]="12" />{{ p.unidadesDisponibles ? p.unidadesDisponibles + ' disponibles' : 'Agotado' }}
+                      </span>
+                      @if (p.unidadesApartadas) {
+                        <span class="text-tenue">{{ p.unidadesApartadas }} apartadas</span>
+                      }
+                      <span class="text-tenue">{{ p.unidadesVendidas ?? 0 }} vendidas</span>
+                    </p>
+                  }
                   <p class="mt-1 flex items-center gap-1 text-xs font-semibold text-bosque-700 dark:text-bosque-300">
                     <app-icono nombre="ojo" [tamano]="12" />{{ p.vistas ?? 0 | numero }} vistas
                     @if ((p.interesados ?? 0) > 0) {
@@ -97,6 +110,11 @@ type Filtro = 'activas' | 'negociacion' | 'cerradas';
                   <button type="button" class="btn btn-primario btn-sm" (click)="sigueDisponible(p)" [disabled]="trabajando()"><app-icono nombre="refrescar" [tamano]="14" />Reactivar</button>
                 } @else if (p.estado === 'Disponible' && p.disponibilidadPedidaUtc) {
                   <button type="button" class="btn btn-primario btn-sm" (click)="sigueDisponible(p)" [disabled]="trabajando()"><app-icono nombre="check" [tamano]="14" />Sí, sigue disponible</button>
+                }
+                @if (conStock(p) && (p.estado === 'Disponible' || p.estado === 'Agotada')) {
+                  <button type="button" class="btn btn-primario btn-sm" (click)="abrirExistencias(p)"><app-icono nombre="paquete" [tamano]="14" />Unidades y precio</button>
+                } @else if (puedeActivar(p)) {
+                  <button type="button" class="btn btn-secundario btn-sm" (click)="abrirExistencias(p)" data-activar-unidades><app-icono nombre="paquete" [tamano]="14" />Vender varias unidades</button>
                 }
                 <button type="button" class="btn btn-secundario btn-sm" (click)="abrirEstadisticas(p.id!)"><app-icono nombre="grafica" [tamano]="14" />Estadísticas</button>
                 @if (p.estado === 'Disponible') {
@@ -125,6 +143,10 @@ type Filtro = 'activas' | 'negociacion' | 'cerradas';
         }
       }
     </div>
+
+    @if (existenciasDe(); as e) {
+      <app-existencias-modal [(abierto)]="existenciasAbiertas" [publicacion]="e" (guardado)="recurso.reload()" />
+    }
 
     <app-modal [(abierto)]="estadisticasAbiertas" titulo="Estadísticas" [subtitulo]="tituloEstadisticas()">
       @if (estadisticas.value(); as s) {
@@ -188,7 +210,7 @@ export default class MisPublicaciones {
   );
 
   private readonly grupo = (estado: string | undefined): Filtro =>
-    estado === 'Disponible' || estado === 'Pausada' ? 'activas' : estado === 'EnNegociacion' ? 'negociacion' : 'cerradas';
+    estado === 'Disponible' || estado === 'Pausada' || estado === 'Agotada' ? 'activas' : estado === 'EnNegociacion' ? 'negociacion' : 'cerradas';
 
   protected readonly visibles = computed(() => (this.recurso.value() ?? []).filter((p) => this.grupo(p.estado) === this.filtro()));
   protected readonly conteo = computed(() => {
@@ -204,6 +226,18 @@ export default class MisPublicaciones {
     effect(() => {
       if (!this.estadisticasAbiertas()) untracked(() => void this.router.navigate([], { queryParams: { estadisticas: null }, queryParamsHandling: 'merge', replaceUrl: true }));
     });
+  }
+
+  protected readonly conStock = conExistencias;
+  protected readonly puedeActivar = puedeActivarExistencias;
+  protected readonly existenciasAbiertas = signal(false);
+  private readonly idExistencias = signal<string | null>(null);
+  /** La publicación elegida para «Unidades y precio», tomada de la lista para que se refresque al guardar. */
+  protected readonly existenciasDe = computed(() => (this.recurso.value() ?? []).find((p) => p.id === this.idExistencias()) ?? null);
+
+  protected abrirExistencias(p: PublicacionDto): void {
+    this.idExistencias.set(p.id ?? null);
+    this.existenciasAbiertas.set(true);
   }
 
   protected condicion(p: PublicacionDto): string {
