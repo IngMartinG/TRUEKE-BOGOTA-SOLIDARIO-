@@ -76,7 +76,7 @@ services:
       retries: 30
 
   storage:
-    image: supabase/storage-api:v1.97.2@sha256:59d4fd407c8d750a6dcbb86a2f85f51f1e85ab351dbc0d28bdcbe979fb634e05
+    image: supabase/storage-api:v1.101.1@sha256:5599ff7a67047ed97cffbfa194f289151ebf600632f0077ceb91a89fe7321f7f
     environment:
       AUTH_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
       PGRST_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
