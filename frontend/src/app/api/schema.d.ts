@@ -6305,6 +6305,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publicaciones/{id}/existencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ConfigurarExistenciasRequest"];
+                    "text/json": components["schemas"]["ConfigurarExistenciasRequest"];
+                    "application/*+json": components["schemas"]["ConfigurarExistenciasRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublicacionDto"];
+                        "application/json": components["schemas"]["PublicacionDto"];
+                        "text/json": components["schemas"]["PublicacionDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/publicaciones/{id}/estadisticas": {
         parameters: {
             query?: never;
@@ -7877,6 +7922,12 @@ export interface components {
             asistenteIa?: boolean;
             donacionLlaveBreB?: string | null;
         };
+        ConfigurarExistenciasRequest: {
+            /** Format: int32 */
+            unidades?: number | null;
+            /** Format: double */
+            precioUnitarioCop?: number | null;
+        };
         ConfirmarEntregaRequest: {
             fotoEvidenciaUrl?: string | null;
         };
@@ -7909,6 +7960,8 @@ export interface components {
             /** Format: double */
             complementoCop?: number | null;
             complementoLoPagaSolicitante?: boolean | null;
+            /** Format: int32 */
+            cantidad?: number | null;
         };
         ConversacionDto: {
             /** Format: uuid */
@@ -8024,6 +8077,8 @@ export interface components {
             /** Format: double */
             complementoCop?: number | null;
             complementoLoPagaSolicitante?: boolean | null;
+            /** Format: int32 */
+            cantidad?: number | null;
         };
         DatosFacturacionDto: {
             completos?: boolean;
@@ -9390,6 +9445,12 @@ export interface components {
             /** Format: date-time */
             disponibilidadPedidaUtc?: string | null;
             esMercanciaNueva?: boolean;
+            /** Format: int32 */
+            unidadesDisponibles?: number | null;
+            /** Format: int32 */
+            unidadesVendidas?: number | null;
+            /** Format: int32 */
+            unidadesApartadas?: number | null;
         };
         PublicacionDtoPaginaDto: {
             items?: components["schemas"]["PublicacionDto"][];
@@ -9579,6 +9640,9 @@ export interface components {
             /** Format: double */
             complementoCop?: number | null;
             complementoLoPagaSolicitante?: boolean | null;
+            /** Format: int32 */
+            cantidad?: number;
+            publicacionConExistencias?: boolean;
         };
         SubidaArchivoDto: {
             urlSubida?: string;
@@ -9781,6 +9845,7 @@ export type ConceptoPagoDto = components['schemas']['ConceptoPagoDto'];
 export type CondicionDto = components['schemas']['CondicionDto'];
 export type ConfiguracionDosFactoresDto = components['schemas']['ConfiguracionDosFactoresDto'];
 export type ConfiguracionPublicaDto = components['schemas']['ConfiguracionPublicaDto'];
+export type ConfigurarExistenciasRequest = components['schemas']['ConfigurarExistenciasRequest'];
 export type ConfirmarEntregaRequest = components['schemas']['ConfirmarEntregaRequest'];
 export type ConfirmarIdentidadRequest = components['schemas']['ConfirmarIdentidadRequest'];
 export type ConsultarPqrRequest = components['schemas']['ConsultarPqrRequest'];

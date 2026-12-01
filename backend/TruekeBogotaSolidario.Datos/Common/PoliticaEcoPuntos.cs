@@ -153,6 +153,12 @@ public static class PoliticaEcoPuntos
     /// Más de este número de publicaciones de venta activas exige identidad verificada o plan Empresa.
     /// </summary>
     public const int MaxVentasActivasSinIdentificar = 5;
+    /// <summary>
+    /// Lo mismo para las publicaciones con existencias: la suma de unidades en venta (disponibles más apartadas; un objeto
+    /// único cuenta 1) de una cuenta sin identidad verificada ni plan Empresa no pasa de este número. Se cuenta por cuenta, no
+    /// por publicación, para que repartir las unidades en varias publicaciones no evite la regla.
+    /// </summary>
+    public const int MaxUnidadesEnVentaSinIdentificar = 20;
 
     public static int MaxPublicacionesActivas(TipoCuenta planEfectivo) => planEfectivo switch
     {

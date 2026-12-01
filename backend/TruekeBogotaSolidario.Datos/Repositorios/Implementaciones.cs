@@ -105,7 +105,8 @@ public sealed class UsuarioRepository : IUsuarioRepository
                              && u.Localidad != Usuario.LocalidadSinEspecificar && u.Localidad != "")
                             || (!u.BonoPrimeraPublicacionOtorgado && _db.Publicaciones.Any(p => p.PropietarioId == u.Id && !p.EstaOculta && p.EstadoModeracion == EstadoModeracion.Aprobada
                                 && p.FechaPublicacion <= publicadaHastaUtc
-                                && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion)))))
+                                && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion
+                                    || p.Estado == EstadoPublicacionEnum.Agotada)))))
             .OrderBy(u => u.FechaRegistro).Select(u => u.Id).Take(Math.Clamp(maximo, 1, 500)).ToListAsync();
 
     public async Task<(int Premium, int Empresa)> ContarPlanesVigentesAsync(DateTime ahoraUtc)
@@ -300,17 +301,29 @@ public sealed class PublicacionRepository : IPublicacionRepository
         => await _db.Publicaciones.AsNoTracking().Include(p => p.Categoria).Include(p => p.Propietario)
             .Where(p => p.PropietarioId == propietarioId).OrderByDescending(p => p.FechaPublicacion).Take(200).ToListAsync();
 
-    // Las pausadas cuentan para los límites: el dueño las puede reactivar en cualquier momento.
+    // Las pausadas y las agotadas cuentan para los límites: el dueño las puede reactivar o reponer en cualquier momento.
     public Task<int> ContarActivasPorUsuarioAsync(Guid usuarioId)
         => _db.Publicaciones.CountAsync(p => p.PropietarioId == usuarioId
             && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion
-                || p.Estado == EstadoPublicacionEnum.Pausada));
+                || p.Estado == EstadoPublicacionEnum.Pausada || p.Estado == EstadoPublicacionEnum.Agotada));
 
     public Task<int> ContarVentasActivasAsync(Guid usuarioId, Guid? excepto = null)
         => _db.Publicaciones.CountAsync(p => p.PropietarioId == usuarioId && p.Modo == ModoTransaccion.Compra
             && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion
-                || p.Estado == EstadoPublicacionEnum.Pausada)
+                || p.Estado == EstadoPublicacionEnum.Pausada || p.Estado == EstadoPublicacionEnum.Agotada)
             && (excepto == null || p.Id != excepto));
+
+    public async Task<int> ContarUnidadesEnVentaAsync(Guid usuarioId, Guid? excepto = null)
+    {
+        // Un objeto único cuenta 1; con existencias, las libres más las apartadas (lo vendido ya no está en venta).
+        var ventas = _db.Publicaciones.AsNoTracking().Where(p => p.PropietarioId == usuarioId && p.Modo == ModoTransaccion.Compra
+            && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion
+                || p.Estado == EstadoPublicacionEnum.Pausada || p.Estado == EstadoPublicacionEnum.Agotada)
+            && (excepto == null || p.Id != excepto));
+        var unicos = await ventas.CountAsync(p => p.UnidadesDisponibles == null);
+        var conExistencias = await ventas.Where(p => p.UnidadesDisponibles != null).SumAsync(p => p.UnidadesDisponibles!.Value + p.UnidadesApartadas);
+        return unicos + conExistencias;
+    }
 
     public async Task<IReadOnlyList<Publicacion>> ListarDestacadasAsync(string? departamentoCodigo, string? municipioCodigo, int? categoriaId, int maximo, DateTime ahoraUtc)
     {
@@ -325,13 +338,14 @@ public sealed class PublicacionRepository : IPublicacionRepository
     public async Task<IReadOnlyList<Publicacion>> ListarActivasParaActualizarAsync(Guid propietarioId)
         => await _db.Publicaciones.Where(p => p.PropietarioId == propietarioId
             && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion
-                || p.Estado == EstadoPublicacionEnum.Pausada)).ToListAsync();
+                || p.Estado == EstadoPublicacionEnum.Pausada || p.Estado == EstadoPublicacionEnum.Agotada)).ToListAsync();
 
     public Task<Publicacion?> PrimeraActivaDesdeAsync(Guid propietarioId, DateTime publicadaHastaUtc)
         => _db.Publicaciones.AsNoTracking()
             .Where(p => p.PropietarioId == propietarioId && !p.EstaOculta && p.EstadoModeracion == EstadoModeracion.Aprobada
                         && p.FechaPublicacion <= publicadaHastaUtc
-                        && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion))
+                        && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion
+                            || p.Estado == EstadoPublicacionEnum.Agotada))
             .OrderBy(p => p.FechaPublicacion).FirstOrDefaultAsync();
 
     public Task<int> ContarAprobadasDePropietarioAsync(Guid propietarioId)
@@ -342,7 +356,8 @@ public sealed class PublicacionRepository : IPublicacionRepository
 
     internal static IQueryable<Publicacion> PendientesDeModeracion(TruekeDbContext db)
         => db.Publicaciones.Where(p => p.EstadoModeracion == EstadoModeracion.Pendiente && !p.EstaOculta
-            && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion)
+            && (p.Estado == EstadoPublicacionEnum.Disponible || p.Estado == EstadoPublicacionEnum.EnNegociacion
+                || p.Estado == EstadoPublicacionEnum.Agotada)
             && !p.Propietario!.EstaEliminado);
 
     public async Task<IReadOnlyList<Publicacion>> ListarPendientesModeracionAsync(int maximo)
@@ -359,7 +374,8 @@ public sealed class PublicacionRepository : IPublicacionRepository
                         && p.FechaRelevancia < sinActividadDesdeUtc
                         && (p.FechaEdicion == null || p.FechaEdicion < sinActividadDesdeUtc)
                         && (p.DisponibilidadConfirmadaUtc == null || p.DisponibilidadConfirmadaUtc < sinActividadDesdeUtc)
-                        && !_db.Solicitudes.Any(s => s.PublicacionId == p.Id && s.FechaSolicitud >= sinActividadDesdeUtc)
+                        && !_db.Solicitudes.Any(s => s.PublicacionId == p.Id && (s.FechaSolicitud >= sinActividadDesdeUtc
+                            || (s.FechaCierreUtc != null && s.FechaCierreUtc >= sinActividadDesdeUtc)))
                         && !p.Propietario!.EstaEliminado
                         && !(p.Propietario.EstaSuspendido && (p.Propietario.SuspendidoHasta == null || p.Propietario.SuspendidoHasta > ahoraUtc)))
             .OrderBy(p => p.FechaRelevancia).ThenBy(p => p.Id).Take(Math.Clamp(maximo, 1, 500)).ToListAsync();

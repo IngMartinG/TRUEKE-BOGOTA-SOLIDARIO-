@@ -104,6 +104,14 @@ public sealed class PublicacionesController : ControllerBase
     [HttpPost("publicaciones/{id:guid}/impulsar"), EnableRateLimiting(Politicas.LimiteEscritura)]
     public async Task<ActionResult<PublicacionDto>> Impulsar(Guid id) => Ok(await _pubs.ImpulsarAsync(User.IdActual(), id));
 
+    /// <summary>
+    /// Solo el dueño de una venta de mercancía nueva: activa las existencias, repone o corrige las unidades libres y cambia el
+    /// precio por unidad (las solicitudes que ya existen conservan el suyo).
+    /// </summary>
+    [HttpPut("publicaciones/{id:guid}/existencias"), EnableRateLimiting(Politicas.LimiteEscritura)]
+    public async Task<ActionResult<PublicacionDto>> ConfigurarExistencias(Guid id, [FromBody] ConfigurarExistenciasRequest r)
+        => Ok(await _pubs.ConfigurarExistenciasAsync(User.IdActual(), id, r));
+
     /// <summary>Vistas, favoritos y solicitudes (solo el dueño). La serie diaria de 30 días es para planes Premium y Empresa.</summary>
     [HttpGet("publicaciones/{id:guid}/estadisticas")]
     public async Task<ActionResult<EstadisticasPublicacionDto>> Estadisticas(Guid id)

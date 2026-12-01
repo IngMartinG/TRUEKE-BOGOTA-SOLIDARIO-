@@ -357,6 +357,9 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
         ALTER TABLE "Publicaciones" ADD "NecesidadFundacionId" uuid;
         ALTER TABLE "Publicaciones" ADD "CampanaId" uuid;
         ALTER TABLE "Publicaciones" ADD "EsMercanciaNueva" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE "Publicaciones" ADD "UnidadesDisponibles" integer;
+        ALTER TABLE "Publicaciones" ADD "UnidadesApartadas" integer NOT NULL DEFAULT 0;
+        ALTER TABLE "Publicaciones" ADD "UnidadesVendidas" integer NOT NULL DEFAULT 0;
         """;
     private const string QuitarColumnasPosteriores = """
         ALTER TABLE "Usuarios" DROP COLUMN "EstadoFoto", DROP COLUMN "FotoRevisadaUtc", DROP COLUMN "MotivoRechazoFoto",
@@ -365,7 +368,8 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
         ALTER TABLE "Publicaciones" DROP COLUMN "EstadoModeracion", DROP COLUMN "PuntajeRiesgo", DROP COLUMN "MotivosRiesgo",
             DROP COLUMN "MotivoRechazo", DROP COLUMN "EnRevisionDesdeUtc", DROP COLUMN "PesoEstimadoKg", DROP COLUMN "Material",
             DROP COLUMN "NecesidadFundacionId", DROP COLUMN "CampanaId", DROP COLUMN "DisponibilidadPedidaUtc",
-            DROP COLUMN "DisponibilidadConfirmadaUtc", DROP COLUMN "EsMercanciaNueva";
+            DROP COLUMN "DisponibilidadConfirmadaUtc", DROP COLUMN "EsMercanciaNueva", DROP COLUMN "UnidadesDisponibles",
+            DROP COLUMN "UnidadesApartadas", DROP COLUMN "UnidadesVendidas";
         """;
 
     [SkippableFact]
@@ -379,6 +383,12 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
         Guid medias, calzon, bici, mediasNuevas, calzado;
         await using (var db = Contexto(cadena))
         {
+            // Las existencias llegan con una migración posterior: se crean un momento para insertar con el modelo actual.
+            await db.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE "Publicaciones" ADD "UnidadesDisponibles" integer;
+                ALTER TABLE "Publicaciones" ADD "UnidadesApartadas" integer NOT NULL DEFAULT 0;
+                ALTER TABLE "Publicaciones" ADD "UnidadesVendidas" integer NOT NULL DEFAULT 0;
+                """);
             var ropa = await db.Categorias.FirstAsync(c => c.Id == 1);
             Datos.Entidades.Publicacion Pub(string titulo)
                 => new(duenio.Id, new Datos.Entidades.DatosPublicacion(titulo, "Buen estado, en Bogotá", ropa, Datos.Entidades.ModoTransaccion.Trueke,
@@ -391,6 +401,9 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
             (medias, calzon, bici, mediasNuevas, calzado) = (pMedias.Id, pCalzon.Id, pBici.Id, pNuevas.Id, pCalzado.Id);
             // Antes de la regla se podían publicar usadas: se simula dejándolas "Usado" directamente en la base.
             await db.Database.ExecuteSqlRawAsync("""UPDATE "Publicaciones" SET "Condicion" = 'Usado' WHERE "Id" <> {0}""", mediasNuevas);
+            await db.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE "Publicaciones" DROP COLUMN "UnidadesDisponibles", DROP COLUMN "UnidadesApartadas", DROP COLUMN "UnidadesVendidas";
+                """);
         }
 
         await using (var db = Contexto(cadena)) await db.Database.MigrateAsync();
@@ -427,9 +440,14 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
                 ALTER TABLE "Publicaciones" ADD "DisponibilidadPedidaUtc" timestamp with time zone;
                 ALTER TABLE "Publicaciones" ADD "DisponibilidadConfirmadaUtc" timestamp with time zone;
                 ALTER TABLE "Publicaciones" ADD "EsMercanciaNueva" boolean NOT NULL DEFAULT FALSE;
+                ALTER TABLE "Publicaciones" ADD "UnidadesDisponibles" integer;
+                ALTER TABLE "Publicaciones" ADD "UnidadesApartadas" integer NOT NULL DEFAULT 0;
+                ALTER TABLE "Publicaciones" ADD "UnidadesVendidas" integer NOT NULL DEFAULT 0;
                 ALTER TABLE "Transacciones" ADD "VentaMercanciaNueva" boolean NOT NULL DEFAULT FALSE;
+                ALTER TABLE "Transacciones" ADD "Cantidad" integer NOT NULL DEFAULT 1;
                 ALTER TABLE "Solicitudes" ADD "ComplementoCop" numeric(18,2);
                 ALTER TABLE "Solicitudes" ADD "ComplementoLoPagaSolicitante" boolean;
+                ALTER TABLE "Solicitudes" ADD "Cantidad" integer NOT NULL DEFAULT 1;
                 ALTER TABLE "Usuarios" ADD "DescripcionNegocio" character varying(600);
                 ALTER TABLE "Usuarios" ADD "HorarioNegocio" character varying(120);
                 ALTER TABLE "Usuarios" ADD "NitVerificadoUtc" timestamp with time zone;
@@ -465,9 +483,10 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
             await db.Database.ExecuteSqlRawAsync("""
                 ALTER TABLE "Publicaciones" DROP COLUMN "PesoEstimadoKg", DROP COLUMN "Material", DROP COLUMN "NecesidadFundacionId",
                     DROP COLUMN "CampanaId", DROP COLUMN "DisponibilidadPedidaUtc", DROP COLUMN "DisponibilidadConfirmadaUtc",
-                    DROP COLUMN "EsMercanciaNueva";
-                ALTER TABLE "Transacciones" DROP COLUMN "VentaMercanciaNueva";
-                ALTER TABLE "Solicitudes" DROP COLUMN "ComplementoCop", DROP COLUMN "ComplementoLoPagaSolicitante";
+                    DROP COLUMN "EsMercanciaNueva", DROP COLUMN "UnidadesDisponibles", DROP COLUMN "UnidadesApartadas",
+                    DROP COLUMN "UnidadesVendidas";
+                ALTER TABLE "Transacciones" DROP COLUMN "VentaMercanciaNueva", DROP COLUMN "Cantidad";
+                ALTER TABLE "Solicitudes" DROP COLUMN "ComplementoCop", DROP COLUMN "ComplementoLoPagaSolicitante", DROP COLUMN "Cantidad";
                 ALTER TABLE "Usuarios" DROP COLUMN "DescripcionNegocio", DROP COLUMN "HorarioNegocio", DROP COLUMN "NitVerificadoUtc",
                     DROP COLUMN "NitRechazadoUtc", DROP COLUMN "ResumenSemanal", DROP COLUMN "ResumenSemanalEnviadoUtc", DROP COLUMN "FotoPublicaUrl";
                 """);
