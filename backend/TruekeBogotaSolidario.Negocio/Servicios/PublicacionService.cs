@@ -171,12 +171,13 @@ public sealed class PublicacionService : IPublicacionService
             throw new ReglaDeNegocioException(plan == TipoCuenta.Individual
                 ? $"Alcanzaste el máximo de {maximo} publicaciones activas. Con el plan Premium puedes tener hasta {PoliticaEcoPuntos.MaxPublicacionesPremium}."
                 : $"Alcanzaste el máximo de {maximo} publicaciones activas de tu plan.");
-        await ExigirVendedorIdentificadoAsync(actor, r.Modo, null, ahora);
+        await ExigirVendedorIdentificadoAsync(actor, r.Modo, null, ahora, r.Unidades ?? 1);
 
         var categoria = await _categorias.ObtenerPorIdAsync(r.CategoriaId) ?? throw new ReglaDeNegocioException("La categoría no existe.");
         var imagenes = await ValidarImagenesAsync(actorId, r.Imagenes ?? new List<string>(), Array.Empty<string>());
 
         var pub = new Publicacion(actorId, Datos(r, categoria, actor, imagenes, ahora));
+        if (r.Unidades is { } unidades) pub.ActivarExistencias(unidades); // solo una venta de mercancía nueva; si no, se rechaza todo
         // "Tengo esto": la donación queda ligada a la necesidad y, al entregársela a la fundación, suma a su progreso.
         if (r.Modo == ModoDto.Donacion && r.ParaNecesidadId is { } paraNecesidad && await _fundaciones.NecesidadAbiertaAsync(paraNecesidad))
             pub.DestinarANecesidad(paraNecesidad);

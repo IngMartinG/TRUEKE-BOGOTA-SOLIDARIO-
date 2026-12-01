@@ -83,3 +83,83 @@ describe('TarjetaSolicitud (negociación)', () => {
     expect(crear({ soyDuenio: false }).textContent).not.toContain('Dinero para completar');
   });
 });
+
+describe('TarjetaSolicitud (publicación con existencias)', () => {
+  const venta: SolicitudDto = {
+    id: 's1',
+    publicacionId: 'p1',
+    publicacionTitulo: 'Camisetas nuevas',
+    modo: 'Compra',
+    estado: 'Pendiente',
+    mensaje: 'Las quiero',
+    fechaSolicitud: '2026-12-01T10:00:00Z',
+    propietario: { id: 'u1', nombre: 'Ana' },
+    solicitante: { id: 'u2', nombre: 'Beto' },
+    ofrecidas: [],
+    contraofertas: 0,
+    contraofertasRestantes: 5,
+    publicacionConExistencias: true,
+    cantidad: 5,
+    precioPropuestoCop: 10000,
+    precioPublicadoCop: 10000,
+  } as SolicitudDto;
+
+  function crear(s: Partial<SolicitudDto>) {
+    TestBed.configureTestingModule({ imports: [TarjetaSolicitud], providers: [provideRouter([])] });
+    const f = TestBed.createComponent(TarjetaSolicitud);
+    f.componentRef.setInput('solicitud', { ...venta, ...s });
+    f.detectChanges();
+    return f.nativeElement as HTMLElement;
+  }
+  const botones = (el: HTMLElement) => [...el.querySelectorAll('footer button')].map((b) => b.textContent?.trim());
+
+  it('muestra las unidades, el precio por unidad y el total', () => {
+    const el = crear({ soyDuenio: true, meTocaResponder: true });
+    expect(el.querySelector('[data-venta-unidades]')?.textContent).toMatch(/5 unidades × \$\s?10\.000 = \$\s?50\.000/);
+  });
+
+  it('al vendedor le ofrece aceptar por el total o cambiar el precio de esta venta, con el mismo peso', () => {
+    const el = crear({ soyDuenio: true, meTocaResponder: true });
+    expect(botones(el)[0]).toBe('Rechazar');
+    expect(botones(el)[1]).toBe('Cambiar precio para esta venta');
+    expect(botones(el)[2]).toMatch(/^Aceptar por \$\s?50\.000$/);
+    const clases = [...el.querySelectorAll('footer button')].slice(1).map((b) => b.className);
+    expect(clases.every((c) => c.includes('btn-primario'))).toBe(true);
+  });
+
+  it('con varias unidades recuerda que puede dar un precio por cantidad, y no con una sola', () => {
+    expect(crear({ soyDuenio: true, meTocaResponder: true }).querySelector('[data-ayuda-rebaja]')?.textContent).toContain('precio por cantidad');
+    TestBed.resetTestingModule();
+    expect(crear({ soyDuenio: true, meTocaResponder: true, cantidad: 1, precioPropuestoCop: 10000 }).querySelector('[data-ayuda-rebaja]')).toBeNull();
+  });
+
+  it('quien compra solo puede cambiar las unidades, no el precio', () => {
+    const el = crear({ soyDuenio: false, meTocaResponder: true, contraofertas: 1, contraofertasRestantes: 4, precioPropuestoCop: 9000 });
+    expect(botones(el)).toEqual(['Retirar solicitud', 'Cambiar unidades', 'Aceptar contraoferta']);
+    expect(el.querySelector('[data-venta-unidades]')?.textContent).toMatch(/5 unidades × \$\s?9\.000 = \$\s?45\.000/);
+    expect(el.querySelector('[data-venta-unidades]')?.textContent).toMatch(/Hoy la publicación está en \$\s?10\.000 por unidad/);
+  });
+
+  it('si se agotaron las unidades, la solicitud espera y nadie puede aceptarla todavía', () => {
+    const comoDuenio = crear({ soyDuenio: true, meTocaResponder: true, enEspera: true });
+    expect(comoDuenio.textContent).toContain('Se agotaron las unidades por ahora');
+    expect(botones(comoDuenio)).toEqual(['Rechazar']);
+    TestBed.resetTestingModule();
+    const comoComprador = crear({ soyDuenio: false, enEspera: true });
+    expect(comoComprador.textContent).toContain('Estás en lista de espera');
+    expect(comoComprador.textContent).toContain('si el vendedor repone');
+  });
+
+  it('la línea de tiempo promete 1 Eco-Punto: una venta de mercancía nueva no da los 5 de una compra común', () => {
+    expect(crear({ soyDuenio: true }).textContent).toContain('+1 Eco-Puntos');
+    TestBed.resetTestingModule();
+    expect(crear({ soyDuenio: true, publicacionConExistencias: false }).textContent).toContain('+5 Eco-Puntos');
+  });
+
+  it('una vez aceptada, las dos partes confirman que se entregaron todas las unidades', () => {
+    const el = crear({ estado: 'Aceptada', soyDuenio: true });
+    expect(el.textContent).toContain('cuando las 5 unidades cambien de manos');
+    expect(el.querySelector('[data-venta-unidades]')?.textContent).toContain('Venta acordada');
+    expect(botones(el)).toContain('Confirmar entrega');
+  });
+});

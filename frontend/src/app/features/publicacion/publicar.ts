@@ -41,6 +41,7 @@ import { ConfigService } from '../../core/config.service';
 import { erroresDeCampos, mensajeDe } from '../../core/http/problema';
 import { SesionService } from '../../core/sesion.service';
 import { SubidasService } from '../../core/subidas.service';
+import { MAX_UNIDADES, textoUnidades } from '../../shared/existencias';
 import { esArticuloDeHigiene, MENSAJE_HIGIENE } from '../../shared/higiene';
 import { comprimirImagen, urlPublica } from '../../shared/imagenes';
 import { CopPipe, HacePipe } from '../../shared/pipes';
@@ -279,16 +280,70 @@ const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
                   </div>
                 </div>
 
+                @if (ofreceUnidades() && !id()) {
+                  <fieldset class="animate-aparecer rounded-tarjeta border-2 border-cielo-600 bg-cielo-50/60 p-4 dark:bg-cielo-700/20" aria-describedby="unidades-ayuda unidades-error" data-bloque-unidades>
+                    <legend class="px-1 font-display text-lg font-bold">¿Cuántas unidades vas a vender?</legend>
+                    <p id="unidades-ayuda" class="ayuda mb-3">
+                      Si solo tienes una, la publicación se cierra al venderla. Si tienes varias iguales, sigue a la venta mientras te queden.
+                    </p>
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      @for (o of opcionesUnidades; track o.etiqueta) {
+                        <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-2 bg-superficie p-3 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-bosque-500"
+                          [class]="variasActual() === o.valor ? 'border-bosque-500 bg-bosque-50 dark:bg-bosque-900/50' : 'border-borde hover:border-bosque-200'">
+                          <input type="radio" class="sr-only" formControlName="variasUnidades" [value]="o.valor" />
+                          <span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 transition"
+                            [class]="variasActual() === o.valor ? 'border-bosque-600 bg-bosque-600 text-white' : 'border-borde'">
+                            @if (variasActual() === o.valor) {
+                              <app-icono nombre="check" [tamano]="12" [grosor]="3" />
+                            }
+                          </span>
+                          <span>
+                            <span class="block text-sm font-semibold">{{ o.etiqueta }}</span>
+                            <span class="block text-xs text-tenue">{{ o.descripcion }}</span>
+                          </span>
+                        </label>
+                      }
+                    </div>
+                    @if (variasActual()) {
+                      <div class="campo mt-4 animate-aparecer">
+                        <label class="etiqueta" for="unidades">¿Cuántas unidades tienes?</label>
+                        <input id="unidades" type="number" inputmode="numeric" min="1" [max]="maxUnidades" step="1" class="entrada text-base sm:max-w-48" formControlName="unidades"
+                          placeholder="Ej: 20" aria-describedby="unidades-aviso unidades-error" />
+                        <p id="unidades-aviso" class="ayuda">
+                          Quien compre elige cuántas quiere. Si no estás verificado, puedes tener hasta 20 unidades a la venta; verifica tu identidad para vender más.
+                        </p>
+                        <app-error-campo [control]="form.controls.unidades" etiqueta="Las unidades" idError="unidades-error" />
+                      </div>
+                    }
+                  </fieldset>
+                }
+
+                @if (id() && unidadesAlEditar() !== null) {
+                  <p class="flex items-start gap-2 rounded-xl bg-cielo-50 p-3 text-sm text-cielo-700 dark:bg-cielo-700/20 dark:text-cielo-100" role="status" data-aviso-unidades>
+                    <app-icono nombre="info" [tamano]="18" class="mt-0.5 shrink-0" />
+                    <span>
+                      Esta publicación vende {{ textoUnidades(unidadesAlEditar()) }}. Para reponerlas o cambiar el precio por unidad usa
+                      «Unidades y precio» en la publicación.
+                    </span>
+                  </p>
+                }
+
                 @if (modoActual() !== 'Donacion') {
                   <div class="campo">
-                    <label class="etiqueta" for="precio">{{ modoActual() === 'Compra' ? 'Precio de venta' : 'Valor de referencia (opcional)' }}</label>
+                    <label class="etiqueta" for="precio">{{ modoActual() === 'Compra' ? (porUnidad() ? 'Precio por unidad' : 'Precio de venta') : 'Valor de referencia (opcional)' }}</label>
                     <div class="relative">
                       <span class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 font-semibold text-tenue">$</span>
                       <input id="precio" type="number" inputmode="numeric" min="0" step="1000" class="entrada pl-8 text-base" formControlName="precioReferenciaCop"
                         placeholder="0" aria-describedby="precio-ayuda precio-error" />
                     </div>
                     <p id="precio-ayuda" class="ayuda">
-                      {{ modoActual() === 'Compra' ? 'En pesos colombianos. El pago se acuerda directamente entre ustedes.' : 'Ayuda a valorar el trueke; no es obligatorio.' }}
+                      @if (modoActual() !== 'Compra') {
+                        Ayuda a valorar el trueke; no es obligatorio.
+                      } @else if (porUnidad()) {
+                        En pesos colombianos, por cada unidad. Quien compre verá el total según las unidades que pida. El pago se acuerda directamente entre ustedes.
+                      } @else {
+                        En pesos colombianos. El pago se acuerda directamente entre ustedes.
+                      }
                     </p>
                     <app-error-campo [control]="form.controls.precioReferenciaCop" etiqueta="El precio" idError="precio-error" />
                   </div>
@@ -480,7 +535,16 @@ const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
                     </div>
                     <div><dt class="text-tenue">Ubicación</dt><dd class="font-semibold">{{ form.controls.localidad.value }}, {{ municipio()?.nombre }} ({{ municipio()?.departamento }})</dd></div>
                     @if (modoActual() !== 'Donacion' && form.controls.precioReferenciaCop.value) {
-                      <div><dt class="text-tenue">{{ modoActual() === 'Compra' ? 'Precio' : 'Valor de referencia' }}</dt><dd class="font-semibold">{{ form.controls.precioReferenciaCop.value | cop }}</dd></div>
+                      <div>
+                        <dt class="text-tenue">{{ modoActual() === 'Compra' ? (unidadesElegidas() ? 'Precio por unidad' : 'Precio') : 'Valor de referencia' }}</dt>
+                        <dd class="font-semibold">{{ form.controls.precioReferenciaCop.value | cop }}</dd>
+                      </div>
+                    }
+                    @if (ofreceUnidades() && !id()) {
+                      <div data-resumen-unidades>
+                        <dt class="text-tenue">Unidades a la venta</dt>
+                        <dd class="font-semibold">{{ unidadesElegidas() ? textoUnidades(unidadesElegidas()) : 'Solo una unidad' }}</dd>
+                      </div>
                     }
                     @if (form.controls.pesoEstimadoKg.value || form.controls.material.value) {
                       <div><dt class="text-tenue">Peso y material</dt><dd class="font-semibold">
@@ -641,6 +705,9 @@ export default class Publicar {
     descripcion: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(2000), textoSeguro(true)]],
     precioReferenciaCop: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(1_000_000_000)]),
     aceptaTrueke: [false],
+    /** Solo al crear una venta de mercancía nueva: false = una sola unidad (se cierra al venderla), true = varias. */
+    variasUnidades: [false],
+    unidades: this.fb.control<number | null>(null),
     pesoEstimadoKg: this.fb.control<number | null>(null, [Validators.min(0.05), Validators.max(500)]),
     material: this.fb.control<MaterialDto | null>(null),
     campanaId: this.fb.control<string | null>(null),
@@ -715,6 +782,24 @@ export default class Publicar {
   private esMercancia(): boolean {
     return this.condicionActual() === 'Nuevo' && (this.esNegocio() || this.origenActual() === 'mercancia');
   }
+  protected readonly maxUnidades = MAX_UNIDADES;
+  protected readonly textoUnidades = textoUnidades;
+  protected readonly opcionesUnidades = [
+    { valor: false, etiqueta: 'Solo una', descripcion: 'Cuando se venda, la publicación se cierra.' },
+    { valor: true, etiqueta: 'Tengo varias', descripcion: 'Sigue publicada mientras te queden unidades y cuenta tus ventas.' },
+  ] as const;
+  protected readonly variasActual = toSignal(this.form.controls.variasUnidades.valueChanges, { initialValue: this.form.controls.variasUnidades.value });
+  private readonly unidadesActual = toSignal(this.form.controls.unidades.valueChanges, { initialValue: this.form.controls.unidades.value });
+  /** Es una venta de mercancía nueva: la única que puede tener varias unidades. */
+  protected readonly ofreceUnidades = computed(
+    () => this.modoActual() === 'Compra' && this.condicionActual() === 'Nuevo' && (this.esNegocio() || this.origenActual() === 'mercancia'),
+  );
+  /** Al editar: unidades libres de la publicación si vende por unidades (null = objeto único). */
+  protected readonly unidadesAlEditar = signal<number | null>(null);
+  /** El precio que se escribe es por unidad: al crear con "varias", o al editar una publicación con existencias. */
+  protected readonly porUnidad = computed(() => (this.id() ? this.unidadesAlEditar() !== null : this.ofreceUnidades() && this.variasActual()));
+  /** Unidades que se van a publicar (0 = una sola, sin existencias). */
+  protected readonly unidadesElegidas = computed(() => (this.ofreceUnidades() && this.variasActual() ? (this.unidadesActual() ?? 0) : 0));
   protected readonly etiquetaCondicion = computed(() => {
     const c = this.condicionActual();
     if (!c) return '';
@@ -785,6 +870,20 @@ export default class Publicar {
       untracked(() => {
         const c = this.form.controls.origenNuevo;
         c.setValidators(pide ? [Validators.required] : []);
+        if (!pide) c.setValue(null, { emitEvent: false });
+        c.updateValueAndValidity();
+      });
+    });
+
+    // Las unidades solo existen en una venta de mercancía nueva; si eligió "varias", la cantidad es obligatoria.
+    effect(() => {
+      const aplica = this.ofreceUnidades();
+      const varias = this.variasActual();
+      untracked(() => {
+        const c = this.form.controls.unidades;
+        if (!aplica && this.form.controls.variasUnidades.value) this.form.controls.variasUnidades.setValue(false);
+        const pide = aplica && varias;
+        c.setValidators(pide ? [Validators.required, Validators.min(1), Validators.max(MAX_UNIDADES), Validators.pattern(/^\d+$/)] : []);
         if (!pide) c.setValue(null, { emitEvent: false });
         c.updateValueAndValidity();
       });
@@ -940,6 +1039,7 @@ export default class Publicar {
         localidad: p.localidad ?? '',
       });
       this.municipioPrevio = p.municipioCodigo ?? CODIGO_BOGOTA;
+      this.unidadesAlEditar.set(p.unidadesDisponibles ?? null);
       this.fotos.set((p.imagenes ?? []).map((url) => ({ clave: url, vista: urlPublica(url), url, progreso: 100 })));
       if (p.latitud != null && p.longitud != null && !p.coordenadasAproximadas) this.ubicacion.set([p.latitud, p.longitud]);
       this.pasoMaximo.set(PASOS.length - 1);
@@ -984,7 +1084,7 @@ export default class Publicar {
     };
     switch (paso) {
       case 1:
-        return marcar(c.titulo, c.categoriaId, c.condicion, c.origenNuevo, c.detalleCondicion, c.descripcion, c.precioReferenciaCop) && !this.higieneSinNuevo();
+        return marcar(c.titulo, c.categoriaId, c.condicion, c.origenNuevo, c.detalleCondicion, c.descripcion, c.unidades, c.precioReferenciaCop) && !this.higieneSinNuevo();
       case 3:
         return marcar(c.municipioCodigo, c.localidad);
       default:
@@ -1067,6 +1167,8 @@ export default class Publicar {
       localidad: v.localidad.trim(),
       precioReferenciaCop: v.modo === 'Donacion' ? null : v.precioReferenciaCop || null,
       aceptaTrueke: v.modo === 'Compra' && v.aceptaTrueke,
+      // Solo al crear: al editar, las unidades se reponen o corrigen desde «Unidades y precio».
+      ...(!this.id() && this.unidadesElegidas() > 0 ? { unidades: this.unidadesElegidas() } : {}),
       pesoEstimadoKg: v.pesoEstimadoKg || null,
       material: v.material ?? undefined,
       campanaId: v.campanaId,

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ETIQUETA_ESTADO_SOLICITUD, infoOrigen, INFO_MODO, type ModoDto, type SolicitudDto } from '../../api/tipos';
-import { CopPipe, FechaPipe, HacePipe } from '../../shared/pipes';
+import { puedeRebajar, textoUnidades, totalVenta } from '../../shared/existencias';
+import { cop, CopPipe, FechaPipe, HacePipe } from '../../shared/pipes';
 import { Avatar } from '../../shared/ui/avatar';
 import { Estrellas } from '../../shared/ui/estrellas';
 import { Icono } from '../../shared/ui/icono';
@@ -66,7 +67,18 @@ export type AccionSolicitud = 'aceptar' | 'contraofertar' | 'rechazar' | 'cancel
           @if (s.modo === 'Trueke' && s.publicacionAceptaTrueke && s.precioPublicadoCop) {
             <p class="mt-2 text-xs text-tenue">Es una venta en {{ s.precioPublicadoCop | cop }} que también acepta trueke.</p>
           }
-          @if (s.modo === 'Compra' && (s.precioPropuestoCop || s.precioPublicadoCop)) {
+          @if (s.publicacionConExistencias && s.modo === 'Trueke') {
+            <p class="mt-2 text-sm font-semibold" data-unidades-trueke>A cambio de {{ unidades(s.cantidad) }}.</p>
+          }
+          @if (s.modo === 'Compra' && s.publicacionConExistencias && s.precioPropuestoCop) {
+            <div class="mt-3 rounded-2xl bg-superficie-2 p-3 text-sm" data-venta-unidades>
+              <p class="text-tenue">{{ s.estado === 'Pendiente' ? (s.soyDuenio ? 'Te piden' : 'Pides') : 'Venta acordada' }}</p>
+              <p class="font-display text-lg font-extrabold tabular-nums">{{ unidades(s.cantidad) }} × {{ s.precioPropuestoCop | cop }} = {{ total() | cop }}</p>
+              @if (s.precioPublicadoCop && s.precioPublicadoCop !== s.precioPropuestoCop) {
+                <p class="text-xs text-tenue">Hoy la publicación está en {{ s.precioPublicadoCop | cop }} por unidad.</p>
+              }
+            </div>
+          } @else if (s.modo === 'Compra' && (s.precioPropuestoCop || s.precioPublicadoCop)) {
             <p class="mt-3 flex flex-wrap items-baseline gap-x-2 text-sm">
               <span class="text-tenue">{{ s.estado === 'Pendiente' ? 'Precio propuesto' : 'Precio acordado' }}</span>
               <span class="font-display text-xl font-extrabold tabular-nums">{{ s.precioPropuestoCop ?? s.precioPublicadoCop | cop }}</span>
@@ -109,7 +121,13 @@ export type AccionSolicitud = 'aceptar' | 'contraofertar' | 'rechazar' | 'cancel
         <div class="mx-5 mb-4 flex gap-2 rounded-2xl bg-sol-50 p-4 text-sm dark:bg-sol-500/10">
           <app-icono nombre="reloj" [tamano]="18" class="mt-0.5 shrink-0 text-sol-600 dark:text-sol-300" />
           <p>
-            @if (s.soyDuenio) {
+            @if (s.publicacionConExistencias) {
+              @if (s.soyDuenio) {
+                Se agotaron las unidades por ahora. Esta solicitud espera: si repones unidades o se libera una venta, podrás aceptarla.
+              } @else {
+                <strong>Estás en lista de espera.</strong> Se agotaron las unidades por ahora; si el vendedor repone o se libera una venta, podrá elegirte. Puedes seguir conversando o retirar tu solicitud.
+              }
+            } @else if (s.soyDuenio) {
               Estás concretando esta publicación con otra persona. Si no se concreta, volverá al catálogo y podrás elegir a {{ otra()?.nombre }}.
             } @else {
               <strong>Estás en lista de espera.</strong> El dueño está concretando con otra persona; si no se da, podrá elegirte. Puedes seguir conversando o retirar tu solicitud.
@@ -118,13 +136,23 @@ export type AccionSolicitud = 'aceptar' | 'contraofertar' | 'rechazar' | 'cancel
         </div>
       } @else if (s.estado === 'Pendiente' && s.soyDuenio && s.meTocaResponder) {
         <p class="mx-5 mb-4 text-xs text-tenue">
-          Al aceptar, la publicación se reserva para esta persona y sale del catálogo. Si hay más interesados, quedan en lista de espera por si no se concreta.
+          @if (s.publicacionConExistencias) {
+            @if (rebajable()) {
+              <strong class="text-tinta" data-ayuda-rebaja>¿Quieres dar un precio por cantidad? Cámbialo ahora, antes de aceptar.</strong>
+              El comprador debe aceptar el cambio. El precio de tu publicación no cambia.
+            }
+            Al aceptar, se apartan {{ unidades(s.cantidad) }} para esta persona y la publicación sigue a la venta mientras queden unidades.
+          } @else {
+            Al aceptar, la publicación se reserva para esta persona y sale del catálogo. Si hay más interesados, quedan en lista de espera por si no se concreta.
+          }
         </p>
       }
 
       @if (s.estado === 'Aceptada') {
         <div class="mx-5 mb-4 rounded-2xl bg-agua-50 p-4 text-sm dark:bg-agua-700/20">
-          <p class="font-semibold text-agua-700 dark:text-agua-100">Coordinen la entrega por el chat y confirmen cuando el objeto cambie de manos.</p>
+          <p class="font-semibold text-agua-700 dark:text-agua-100">
+            Coordinen la entrega por el chat y confirmen cuando {{ s.publicacionConExistencias && (s.cantidad ?? 1) > 1 ? 'las ' + unidades(s.cantidad) + ' cambien' : 'el objeto cambie' }} de manos.
+          </p>
           <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
             <span class="flex items-center gap-1"><app-icono [nombre]="miConfirmacion() ? 'checkCirculo' : 'reloj'" [tamano]="14" />Tú: {{ miConfirmacion() ? 'confirmaste' : 'pendiente' }}</span>
             <span class="flex items-center gap-1"><app-icono [nombre]="suConfirmacion() ? 'checkCirculo' : 'reloj'" [tamano]="14" />{{ otra()?.nombre }}: {{ suConfirmacion() ? 'confirmó' : 'pendiente' }}</span>
@@ -156,6 +184,10 @@ export class TarjetaSolicitud {
   readonly accion = output<AccionSolicitud>();
   protected readonly origen = (o: { condicion?: string | null; esMercanciaNueva?: boolean | null }) => infoOrigen(o).etiqueta;
 
+  protected readonly unidades = textoUnidades;
+  protected readonly total = computed(() => totalVenta(this.solicitud().precioPropuestoCop, this.solicitud().cantidad));
+  /** El vendedor puede dar un precio por cantidad a esta venta (de varias unidades, mientras se negocia). */
+  protected readonly rebajable = computed(() => puedeRebajar(this.solicitud()));
   protected readonly otra = computed(() => (this.solicitud().soyDuenio ? this.solicitud().solicitante : this.solicitud().propietario));
   /** Quién le paga a quién el dinero que completa el trueke (el sentido se guarda respecto de quien solicita). */
   protected readonly textoComplemento = computed(() => {
@@ -176,6 +208,12 @@ export class TarjetaSolicitud {
     this.solicitud().soyDuenio ? !!this.solicitud().confirmadaPorSolicitante : !!this.solicitud().confirmadaPorDuenio,
   );
 
+  /** Una venta de una publicación con existencias es de mercancía nueva: da 1 Eco-Punto (no los 5 de una compra de segunda mano). */
+  private readonly puntos = computed(() => {
+    const s = this.solicitud();
+    return s.publicacionConExistencias && s.modo === 'Compra' ? 1 : (INFO_MODO[s.modo as ModoDto]?.puntos ?? 0);
+  });
+
   protected readonly hitos = computed(() => {
     const e = this.solicitud().estado;
     const aceptada = e === 'Aceptada' || e === 'Completada';
@@ -183,7 +221,7 @@ export class TarjetaSolicitud {
       { texto: 'Solicitud enviada', hecho: true },
       { texto: 'Aceptada', hecho: aceptada },
       { texto: 'Entrega confirmada', hecho: e === 'Completada' || (aceptada && this.miConfirmacion() && this.suConfirmacion()) },
-      { texto: `+${INFO_MODO[this.solicitud().modo as ModoDto]?.puntos ?? 0} Eco-Puntos`, hecho: e === 'Completada' },
+      { texto: `+${this.puntos()} Eco-Puntos`, hecho: e === 'Completada' },
     ];
   });
 
@@ -218,10 +256,17 @@ export class TarjetaSolicitud {
         : { accion: 'cancelar', texto: 'Retirar solicitud', icono: 'x', clase: 'btn-fantasma' });
       // Mientras se concreta con otra persona no se puede elegir a una segunda ni negociar.
       if (s.meTocaResponder && !s.enEspera) {
+        // Con existencias: el vendedor ve "Aceptar por $X" y "Cambiar precio para esta venta" con el mismo peso (son dos decisiones
+        // igual de válidas); quien compra solo puede cambiar las unidades.
+        const porUnidades = !!s.publicacionConExistencias && s.modo === 'Compra';
         if (s.modo !== 'Donacion' && s.contraofertasRestantes)
-          lista.push({ accion: 'contraofertar', texto: 'Contraofertar', icono: 'repeat', clase: 'btn-secundario' });
+          lista.push({
+            accion: 'contraofertar', icono: 'repeat',
+            texto: porUnidades ? (s.soyDuenio ? 'Cambiar precio para esta venta' : 'Cambiar unidades') : 'Contraofertar',
+            clase: porUnidades && s.soyDuenio ? 'btn-primario' : 'btn-secundario',
+          });
         lista.push(s.soyDuenio
-          ? { accion: 'aceptar', texto: 'Aceptar y reservar', icono: 'check', clase: 'btn-primario' }
+          ? { accion: 'aceptar', texto: porUnidades ? `Aceptar por ${cop(this.total())}` : s.publicacionConExistencias ? 'Aceptar y apartar' : 'Aceptar y reservar', icono: 'check', clase: 'btn-primario' }
           : { accion: 'aceptar', texto: 'Aceptar contraoferta', icono: 'check', clase: 'btn-primario' });
       }
     }
