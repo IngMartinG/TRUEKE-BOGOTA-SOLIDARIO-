@@ -300,7 +300,7 @@ const TAMANO = 40;
               </form>
               <p id="aviso-chat" class="px-4 pb-2 text-[11px] leading-snug text-tenue">
                 Por seguridad, no compartas documentos, claves ni datos bancarios por el chat.
-                <a routerLink="/terminos" fragment="seccion-10" class="underline hover:text-tinta">Reglas de conducta</a>
+                <a routerLink="/terminos" fragment="conducta" class="underline hover:text-tinta">Reglas de conducta</a>
               </p>
             }
           }

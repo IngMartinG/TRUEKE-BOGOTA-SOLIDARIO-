@@ -3,6 +3,8 @@ import { Icono } from '../../shared/ui/icono';
 import { Volver } from '../../shared/ui/volver';
 
 export interface SeccionLegal {
+  /** Ancla estable (p. ej. "retracto"): los enlaces de otras pantallas la usan en vez del número, que cambia al agregar secciones. */
+  id?: string;
   titulo: string;
   parrafos: string[];
   /** Viñetas después de los párrafos (listas de prohibidos, derechos, encargados…). */
@@ -79,17 +81,19 @@ export class DocumentoLegal {
   readonly vigenteDesde = input<string | null | undefined>(null);
   readonly secciones = input.required<SeccionLegal[]>();
 
-  protected readonly ancla = anclaSeccion;
+  protected ancla(i: number): string {
+    return this.secciones()[i]?.id ?? anclaSeccion(i);
+  }
 
   /** El enrutador usa la ruta base: el ancla se resuelve a mano para no salir de la página. */
   protected irA(e: Event, i: number): void {
-    const destino = document.getElementById(anclaSeccion(i));
+    const destino = document.getElementById(this.ancla(i));
     if (!destino) return;
     e.preventDefault();
     const reducir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     destino.scrollIntoView({ behavior: reducir ? 'auto' : 'smooth', block: 'start' });
     destino.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
-    history.replaceState(history.state, '', `${location.pathname}${location.search}#${anclaSeccion(i)}`);
+    history.replaceState(history.state, '', `${location.pathname}${location.search}#${this.ancla(i)}`);
   }
 
   protected imprimir(): void {

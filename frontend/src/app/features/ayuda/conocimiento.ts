@@ -166,6 +166,15 @@ export const CONOCIMIENTO: readonly EntradaConocimiento[] = [
     accion: { texto: 'Ver términos de uso', ruta: '/terminos' },
   },
   {
+    id: 'varias-unidades',
+    tema: 'intercambios',
+    pregunta: '¿Puedo vender varias unidades del mismo producto?',
+    variantes: ['vender muchas unidades', 'tengo varias camisetas iguales', 'cuántas unidades', 'mi publicación se cierra al vender', 'inventario', 'vender por cantidad'],
+    palabrasClave: ['unidades', 'varias', 'cantidad', 'inventario', 'existencias', 'agotado', 'vendidas', 'mercancia', 'vender'],
+    respuesta: 'Sí, si vendes mercancía nueva: al publicar eliges «Tengo varias» e indicas cuántas tienes; el precio es por unidad. La publicación sigue a la venta mientras queden unidades y muestra cuántas has vendido (solo cuentan las entregas que confirmaron las dos partes). Quien compra elige cuántas quiere y, al aceptar, se apartan. Antes de entregar, cualquiera de las dos partes puede proponer otras unidades y tú, como vendedor, otro precio por unidad mientras nadie haya confirmado la entrega; la otra parte debe aceptarlo. Sin identidad verificada ni plan Negocio puedes tener hasta 20 unidades a la venta al mismo tiempo.',
+    accion: { texto: 'Publicar una venta', ruta: '/publicar', conSesion: true },
+  },
+  {
     id: 'higiene-solo-nueva',
     tema: 'intercambios',
     pregunta: '¿Puedo publicar ropa interior, medias o trajes de baño usados?',
