@@ -6668,6 +6668,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/solicitudes/{id}/ajuste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AjusteRequest"];
+                    "text/json": components["schemas"]["AjusteRequest"];
+                    "application/*+json": components["schemas"]["AjusteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SolicitudDto"];
+                        "application/json": components["schemas"]["SolicitudDto"];
+                        "text/json": components["schemas"]["SolicitudDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/solicitudes/{id}/ajuste/responder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ResponderAjusteRequest"];
+                    "text/json": components["schemas"]["ResponderAjusteRequest"];
+                    "application/*+json": components["schemas"]["ResponderAjusteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SolicitudDto"];
+                        "application/json": components["schemas"]["SolicitudDto"];
+                        "text/json": components["schemas"]["SolicitudDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/solicitudes/{id}/ajuste/retirar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SolicitudDto"];
+                        "application/json": components["schemas"]["SolicitudDto"];
+                        "text/json": components["schemas"]["SolicitudDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/solicitudes/{id}/rechazar": {
         parameters: {
             query?: never;
@@ -7691,6 +7820,12 @@ export interface components {
             planes?: boolean;
             novedades?: boolean;
             resumenSemanal?: boolean;
+        };
+        AjusteRequest: {
+            /** Format: int32 */
+            cantidad?: number | null;
+            /** Format: double */
+            precioPropuestoCop?: number | null;
         };
         AlertasBusquedaRequest: {
             activas?: boolean;
@@ -9542,6 +9677,9 @@ export interface components {
             accion?: components["schemas"]["AccionMensajeMarcadoDto"];
             nota?: string | null;
         };
+        ResponderAjusteRequest: {
+            aceptar?: boolean;
+        };
         ResponderPqrRequest: {
             respuesta: string;
         };
@@ -9645,6 +9783,14 @@ export interface components {
             /** Format: int32 */
             cantidad?: number;
             publicacionConExistencias?: boolean;
+            ajusteEnCurso?: boolean;
+            /** Format: int32 */
+            ajusteCantidad?: number | null;
+            /** Format: double */
+            ajustePrecioCop?: number | null;
+            ajustePropuestoPorMi?: boolean;
+            /** Format: int32 */
+            ajustesRestantes?: number;
         };
         SubidaArchivoDto: {
             urlSubida?: string;
@@ -9818,6 +9964,7 @@ export type ActivacionDosFactoresDto = components['schemas']['ActivacionDosFacto
 export type ActualizarFactorImpactoRequest = components['schemas']['ActualizarFactorImpactoRequest'];
 export type ActualizarPerfilRequest = components['schemas']['ActualizarPerfilRequest'];
 export type ActualizarPreferenciasAvisosRequest = components['schemas']['ActualizarPreferenciasAvisosRequest'];
+export type AjusteRequest = components['schemas']['AjusteRequest'];
 export type AlertasBusquedaRequest = components['schemas']['AlertasBusquedaRequest'];
 export type ApelacionAdminDto = components['schemas']['ApelacionAdminDto'];
 export type ApelacionDto = components['schemas']['ApelacionDto'];
@@ -9991,6 +10138,7 @@ export type RegistroRequest = components['schemas']['RegistroRequest'];
 export type ResolverApelacionRequest = components['schemas']['ResolverApelacionRequest'];
 export type ResolverDenunciaRequest = components['schemas']['ResolverDenunciaRequest'];
 export type ResolverMensajeMarcadoRequest = components['schemas']['ResolverMensajeMarcadoRequest'];
+export type ResponderAjusteRequest = components['schemas']['ResponderAjusteRequest'];
 export type ResponderPqrRequest = components['schemas']['ResponderPqrRequest'];
 export type RespuestaAsistenteDto = components['schemas']['RespuestaAsistenteDto'];
 export type RestablecerClaveRequest = components['schemas']['RestablecerClaveRequest'];

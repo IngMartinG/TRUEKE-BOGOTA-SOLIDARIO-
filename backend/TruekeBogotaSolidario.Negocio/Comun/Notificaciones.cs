@@ -14,6 +14,10 @@ public static class TiposNotificacion
     public const string SolicitudCancelada = "SolicitudCancelada";
     /// <summary>La otra parte contraofertó: ahora te toca aceptar, contraofertar o retirarte (RecursoId = SolicitudId).</summary>
     public const string SolicitudContraoferta = "SolicitudContraoferta";
+    /// <summary>Una parte propone ajustar las unidades o el precio de una venta ya aceptada: a la otra le toca responder (RecursoId = SolicitudId).</summary>
+    public const string SolicitudAjuste = "SolicitudAjuste";
+    /// <summary>La otra parte aceptó, rechazó o retiró un ajuste de la venta (RecursoId = SolicitudId).</summary>
+    public const string SolicitudAjusteRespondido = "SolicitudAjusteRespondido";
     /// <summary>El dueño aceptó a otra persona: la solicitud queda en lista de espera por si no se concreta.</summary>
     public const string SolicitudEnEspera = "SolicitudEnEspera";
     /// <summary>El intercambio con otra persona no se concretó: la publicación volvió y el dueño puede elegir de la lista.</summary>

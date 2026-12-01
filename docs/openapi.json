@@ -7266,6 +7266,164 @@
         }
       }
     },
+    "/api/v1/solicitudes/{id}/ajuste": {
+      "post": {
+        "tags": [
+          "Solicitudes"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AjusteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AjusteRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/AjusteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes/{id}/ajuste/responder": {
+      "post": {
+        "tags": [
+          "Solicitudes"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponderAjusteRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponderAjusteRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponderAjusteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes/{id}/ajuste/retirar": {
+      "post": {
+        "tags": [
+          "Solicitudes"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/solicitudes/{id}/rechazar": {
       "post": {
         "tags": [
@@ -8453,6 +8611,26 @@
           },
           "resumenSemanal": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AjusteRequest": {
+        "type": "object",
+        "properties": {
+          "cantidad": {
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "precioPropuestoCop": {
+            "maximum": 1000000000,
+            "minimum": 1,
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -13963,6 +14141,15 @@
         },
         "additionalProperties": false
       },
+      "ResponderAjusteRequest": {
+        "type": "object",
+        "properties": {
+          "aceptar": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "ResponderPqrRequest": {
         "required": [
           "respuesta"
@@ -14303,6 +14490,26 @@
           },
           "publicacionConExistencias": {
             "type": "boolean"
+          },
+          "ajusteEnCurso": {
+            "type": "boolean"
+          },
+          "ajusteCantidad": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "ajustePrecioCop": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "ajustePropuestoPorMi": {
+            "type": "boolean"
+          },
+          "ajustesRestantes": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false

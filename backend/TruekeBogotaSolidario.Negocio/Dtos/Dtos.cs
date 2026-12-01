@@ -345,6 +345,22 @@ public sealed class ContraofertaRequest
 }
 
 /// <summary>
+/// Ajuste de una venta ya aceptada de una publicación con existencias. Cantidad es el TOTAL de unidades que quedaría; el precio
+/// por unidad solo lo puede proponer el vendedor y solo mientras nadie haya confirmado la entrega. Al menos un campo.
+/// </summary>
+public sealed class AjusteRequest
+{
+    [Range(1, 9_999)] public int? Cantidad { get; init; }
+    [Range(1, 1_000_000_000)] public decimal? PrecioPropuestoCop { get; init; }
+}
+
+public sealed class ResponderAjusteRequest
+{
+    /// <summary>true = acepta el ajuste (se aplica y se borran las confirmaciones de entrega); false = lo rechaza (todo sigue igual).</summary>
+    public bool Aceptar { get; init; }
+}
+
+/// <summary>
 /// Existencias y precio por unidad de una venta de mercancía nueva (solo su dueño). Al menos un campo. Unidades es el total de
 /// unidades LIBRES (no cuenta las apartadas ni las vendidas): en un objeto único activa las existencias; con 0 queda agotada.
 /// </summary>
@@ -968,7 +984,9 @@ public sealed record SolicitudDto(Guid Id, Guid PublicacionId, string Publicacio
     // Trueke con dinero: monto que se suma a los objetos y quién lo paga (true = quien solicita, al dueño). Se paga entre las partes.
     decimal? ComplementoCop = null, bool? ComplementoLoPagaSolicitante = null,
     // Unidades de la propuesta vigente (1 salvo en una publicación con existencias; ahí el precio de la propuesta es por unidad).
-    int Cantidad = 1, bool PublicacionConExistencias = false);
+    int Cantidad = 1, bool PublicacionConExistencias = false,
+    // Ajuste de una venta ya aceptada: lo que propone una parte (unidades totales y/o precio por unidad) mientras la otra responde.
+    bool AjusteEnCurso = false, int? AjusteCantidad = null, decimal? AjustePrecioCop = null, bool AjustePropuestoPorMi = false, int AjustesRestantes = 0);
 
 /// <summary>Lo que se ofrece a cambio en un trueke: datos que ya son públicos en el catálogo.</summary>
 public sealed record PublicacionResumenDto(Guid Id, string Titulo, string? Foto, string Condicion, string Estado, bool EsMercanciaNueva = false);

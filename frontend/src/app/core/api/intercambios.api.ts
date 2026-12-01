@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type {
+  AjusteRequest,
   CalificacionDto,
   ContraofertaRequest,
   ConversacionDto,
@@ -21,6 +22,13 @@ export class IntercambiosApi {
   /** Otro precio (Compra) u otros objetos de quien solicita (Trueke): pasa el turno a la otra parte. */
   contraofertar = (id: string, r: ContraofertaRequest) =>
     this.api.post<SolicitudDto>(`/solicitudes/${seg(id)}/contraoferta`, r, { silencioso: true });
+  /** Una parte propone cambiar las unidades (o, el vendedor, el precio por unidad) de una venta ya aceptada. La otra decide. */
+  proponerAjuste = (id: string, r: AjusteRequest) =>
+    this.api.post<SolicitudDto>(`/solicitudes/${seg(id)}/ajuste`, r, { silencioso: true });
+  /** Quien NO propuso el ajuste lo acepta (se aplica y se borran las confirmaciones de entrega) o lo rechaza. */
+  responderAjuste = (id: string, aceptar: boolean) =>
+    this.api.post<SolicitudDto>(`/solicitudes/${seg(id)}/ajuste/responder`, { aceptar });
+  retirarAjuste = (id: string) => this.api.post<SolicitudDto>(`/solicitudes/${seg(id)}/ajuste/retirar`, {});
   rechazar = (id: string, motivo: string | null) =>
     this.api.post<void>(`/solicitudes/${seg(id)}/rechazar`, { motivo });
   cancelar = (id: string) => this.api.post<void>(`/solicitudes/${seg(id)}/cancelar`);

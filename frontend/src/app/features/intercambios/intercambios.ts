@@ -3,7 +3,7 @@ import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { filter, firstValueFrom, type Observable } from 'rxjs';
-import type { EvidenciaEntregaDto, PublicacionDto, SolicitudDto } from '../../api/tipos';
+import type { AjusteRequest, EvidenciaEntregaDto, PublicacionDto, SolicitudDto } from '../../api/tipos';
 import { CatalogoApi } from '../../core/api/catalogo.api';
 import { CuentaApi } from '../../core/api/cuenta.api';
 import { IntercambiosApi } from '../../core/api/intercambios.api';
@@ -19,7 +19,7 @@ import { Modal } from '../../shared/ui/modal';
 import { Icono } from '../../shared/ui/icono';
 import { SelectorObjetos } from '../../shared/ui/selector-objetos';
 import { ComplementoDinero, cuerpoComplemento } from '../../shared/ui/complemento-dinero';
-import { textoUnidades, totalVenta } from '../../shared/existencias';
+import { precioBloqueado, textoUnidades, textoVenta, totalVenta } from '../../shared/existencias';
 import { cop, CopPipe } from '../../shared/pipes';
 import { TarjetaSolicitud, type AccionSolicitud } from './tarjeta-solicitud';
 import { Volver } from '../../shared/ui/volver';
@@ -236,6 +236,51 @@ const TIPOS_SOLICITUD = /^(Solicitud|Entrega|Intercambio|Calificacion)/;
       </div>
     </app-modal>
 
+    <!-- Ajustar una venta ya aceptada: las unidades (las dos partes) y el precio por unidad (solo el vendedor, hasta que alguien confirme) -->
+    <app-modal [(abierto)]="ajusteAbierto" titulo="Ajustar la venta" [subtitulo]="subtituloAjuste()">
+      <form id="form-ajuste" (ngSubmit)="enviarAjuste()" class="space-y-4" data-form-ajuste>
+        <div class="campo">
+          <label for="cantidad-ajuste" class="etiqueta">Unidades</label>
+          <input id="cantidad-ajuste" name="cantidad" type="number" inputmode="numeric" min="1" max="9999" step="1" required class="entrada w-28 tabular-nums"
+            [ngModel]="cantidadAjuste()" (ngModelChange)="cantidadAjuste.set($event)" aria-describedby="ayuda-cantidad-ajuste" />
+          <p id="ayuda-cantidad-ajuste" class="ayuda">Hoy son {{ unidades(ajuste()?.cantidad) }}. Si entregaron más o menos, escribe el total real.</p>
+        </div>
+        @if (precioAjustable()) {
+          <div class="campo">
+            <label for="precio-ajuste" class="etiqueta">Precio por unidad</label>
+            <div class="relative">
+              <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-tenue" aria-hidden="true">$</span>
+              <input id="precio-ajuste" name="precio" type="number" inputmode="numeric" min="1" step="1" required class="entrada pl-7"
+                [ngModel]="precioAjuste()" (ngModelChange)="precioAjuste.set($event)" aria-describedby="ayuda-precio-ajuste" />
+            </div>
+            <p id="ayuda-precio-ajuste" class="ayuda">Hoy está en {{ ajuste()?.precioPropuestoCop | cop }} por unidad. Solo aplica a esta venta; el precio de tu publicación no cambia.</p>
+          </div>
+        } @else if (ajuste()?.modo === 'Compra') {
+          <p class="rounded-xl bg-superficie-2 p-3 text-sm" data-precio-fijo>
+            {{ !ajuste()?.soyDuenio ? 'Solo el vendedor cambia el precio por unidad. Si quieres una rebaja, pídela por el chat.' : 'El precio ya no se puede cambiar: alguien confirmó la entrega.' }}
+          </p>
+        }
+        @if (totalAjuste() > 0) {
+          <p class="rounded-xl bg-superficie-2 p-3 text-sm" aria-live="polite" data-total-ajuste>
+            <strong class="tabular-nums">{{ cantidadAjuste() }} × {{ precioFinalAjuste() | cop }} = {{ totalAjuste() | cop }}</strong>
+          </p>
+        }
+        <p class="text-xs text-tenue">
+          La otra persona debe aceptarlo. Hasta entonces nada cambia y no se puede confirmar la entrega. Si lo aceptan, las dos partes confirman la entrega de nuevo.
+          {{ (ajuste()?.ajustesRestantes ?? 0) === 1 ? 'Es el último ajuste posible.' : 'Quedan ' + (ajuste()?.ajustesRestantes ?? 0) + ' ajustes entre los dos.' }}
+        </p>
+        @if (errorAjuste()) {
+          <p class="error-campo" role="alert">{{ errorAjuste() }}</p>
+        }
+      </form>
+      <div pie class="flex justify-end gap-2 border-t border-borde p-4">
+        <button type="button" class="btn btn-fantasma" (click)="ajusteAbierto.set(false)">Volver</button>
+        <button type="submit" form="form-ajuste" class="btn btn-primario" [disabled]="!ajusteValido() || ocupado()">
+          <app-icono nombre="repeat" [tamano]="16" />Enviar ajuste
+        </button>
+      </div>
+    </app-modal>
+
     <!-- Calificar -->
     <app-modal [(abierto)]="calificarAbierto" titulo="¿Cómo te fue?" subtitulo="Tu calificación ayuda a que la comunidad sea más confiable.">
       <form id="form-calificar" (ngSubmit)="enviarCalificacion()" class="space-y-5">
@@ -311,12 +356,19 @@ export default class Intercambios {
   protected readonly comentario = signal('');
   protected readonly textoEstrellas = ['Toca una estrella', 'Mala experiencia', 'Regular', 'Buena', 'Muy buena', '¡Excelente!'];
   protected readonly confirmarAbierto = signal(false);
-  protected readonly accionConfirmar = signal<'aceptar' | 'confirmar'>('confirmar');
+  protected readonly accionConfirmar = signal<'aceptar' | 'confirmar' | 'aceptarAjuste'>('confirmar');
   private readonly solicitudConfirmar = signal<SolicitudDto | null>(null);
   protected readonly textoConfirmacion = computed(() => {
     const s = this.solicitudConfirmar();
     const objeto = s?.publicacionTitulo ?? 'el objeto';
     const otra = (s?.soyDuenio ? s.solicitante?.nombre : s?.propietario?.nombre) ?? 'la otra persona';
+    if (this.accionConfirmar() === 'aceptarAjuste')
+      return {
+        titulo: '¿Aceptar el ajuste?',
+        subtitulo: `${objeto} · con ${otra}`,
+        cuerpo: `La venta queda en ${textoVenta(s?.ajusteCantidad, s?.ajustePrecioCop ?? s?.precioPropuestoCop)}. Las dos partes confirman la entrega de nuevo cuando ocurra.`,
+        boton: 'Aceptar ajuste',
+      };
     if (this.accionConfirmar() === 'aceptar' && !s?.soyDuenio)
       return {
         titulo: '¿Aceptar la contraoferta?',
@@ -388,6 +440,65 @@ export default class Intercambios {
       this.evidencias.set(await firstValueFrom(this.api.evidencias(s.id!)));
     } catch {
       this.evidenciasAbierto.set(false); // el interceptor ya mostró el error
+    }
+  }
+
+  // Ajuste de la venta aceptada
+  protected readonly unidades = textoUnidades;
+  protected readonly ajusteAbierto = signal(false);
+  protected readonly ajuste = signal<SolicitudDto | null>(null);
+  protected readonly cantidadAjuste = signal<number | null>(null);
+  protected readonly precioAjuste = signal<number | null>(null);
+  protected readonly errorAjuste = signal<string | null>(null);
+  protected readonly subtituloAjuste = computed(() => {
+    const s = this.ajuste();
+    const otra = (s?.soyDuenio ? s.solicitante?.nombre : s?.propietario?.nombre) ?? 'la otra persona';
+    return `${s?.publicacionTitulo ?? ''} · con ${otra}`;
+  });
+  /** El vendedor cambia el precio por unidad de una compra, mientras nadie haya confirmado la entrega. */
+  protected readonly precioAjustable = computed(() => {
+    const s = this.ajuste();
+    return !!s?.soyDuenio && s.modo === 'Compra' && !precioBloqueado(s);
+  });
+  protected readonly precioFinalAjuste = computed(() => (this.precioAjustable() ? this.precioAjuste() : this.ajuste()?.precioPropuestoCop) ?? 0);
+  protected readonly totalAjuste = computed(() => (this.ajuste()?.modo === 'Compra' ? totalVenta(this.precioFinalAjuste(), this.cantidadAjuste()) : 0));
+  /** Algo cambió respecto del acuerdo y es válido (el servidor vuelve a comprobarlo, incluidas las unidades libres). */
+  protected readonly ajusteValido = computed(() => {
+    const s = this.ajuste();
+    const cantidad = this.cantidadAjuste();
+    if (!s || cantidad === null || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 9_999) return false;
+    const precio = this.precioAjuste();
+    if (this.precioAjustable() && (precio === null || !Number.isFinite(precio) || precio < 1)) return false;
+    const cambiaPrecio = this.precioAjustable() && Math.round(precio!) !== s.precioPropuestoCop;
+    return cantidad !== s.cantidad || cambiaPrecio;
+  });
+
+  private abrirAjuste(s: SolicitudDto): void {
+    this.ajuste.set(s);
+    this.cantidadAjuste.set(s.cantidad ?? 1);
+    this.precioAjuste.set(s.precioPropuestoCop ?? null);
+    this.errorAjuste.set(null);
+    this.ajusteAbierto.set(true);
+  }
+
+  protected async enviarAjuste(): Promise<void> {
+    const s = this.ajuste();
+    if (!s?.id || !this.ajusteValido()) return;
+    const cuerpo: AjusteRequest = {};
+    if (this.cantidadAjuste() !== s.cantidad) cuerpo.cantidad = this.cantidadAjuste();
+    if (this.precioAjustable() && Math.round(this.precioAjuste()!) !== s.precioPropuestoCop) cuerpo.precioPropuestoCop = Math.round(this.precioAjuste()!);
+    this.ocupado.set(s.id);
+    this.errorAjuste.set(null);
+    try {
+      await firstValueFrom(this.api.proponerAjuste(s.id, cuerpo));
+      this.ajusteAbierto.set(false);
+      const otra = (s.soyDuenio ? s.solicitante?.nombre : s.propietario?.nombre) ?? 'la otra persona';
+      this.avisos.exito('Ajuste enviado', `Ahora le toca responder a ${otra}. Te avisaremos.`);
+      this.recargar();
+    } catch (e) {
+      this.errorAjuste.set(mensajeDe(e));
+    } finally {
+      this.ocupado.set(null);
     }
   }
 
@@ -528,6 +639,19 @@ export default class Intercambios {
         this.errorEvidencia.set(null);
         this.confirmarAbierto.set(true);
         break;
+      case 'aceptarAjuste':
+        this.accionConfirmar.set('aceptarAjuste');
+        this.confirmarAbierto.set(true);
+        break;
+      case 'rechazarAjuste':
+        void this.correr(s, () => this.api.responderAjuste(s.id!, false), 'Ajuste rechazado', 'La venta sigue como estaba.');
+        break;
+      case 'retirarAjuste':
+        void this.correr(s, () => this.api.retirarAjuste(s.id!), 'Ajuste retirado', 'La venta sigue como estaba.');
+        break;
+      case 'ajustar':
+        this.abrirAjuste(s);
+        break;
       case 'evidencias':
         void this.verEvidencias(s);
         break;
@@ -619,7 +743,9 @@ export default class Intercambios {
     const s = this.seleccionada;
     this.confirmarAbierto.set(false);
     if (!s?.id) return;
-    if (this.accionConfirmar() === 'aceptar' && !s.soyDuenio)
+    if (this.accionConfirmar() === 'aceptarAjuste')
+      await this.correr(s, () => this.api.responderAjuste(s.id!, true), 'Ajuste aceptado', 'Confirmen la entrega de nuevo cuando ocurra.');
+    else if (this.accionConfirmar() === 'aceptar' && !s.soyDuenio)
       await this.correr(s, () => this.api.aceptar(s.id!), '¡Contraoferta aceptada!', 'La publicación quedó reservada para ti. Coordinen la entrega por el chat.');
     else if (this.accionConfirmar() === 'aceptar')
       await this.correr(s, () => this.api.aceptar(s.id!), '¡Solicitud aceptada!', 'La publicación quedó reservada. Coordinen la entrega por el chat; si hay más interesados, quedan en lista de espera.');

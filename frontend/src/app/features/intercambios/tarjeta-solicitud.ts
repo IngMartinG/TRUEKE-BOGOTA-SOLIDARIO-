@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ETIQUETA_ESTADO_SOLICITUD, infoOrigen, INFO_MODO, type ModoDto, type SolicitudDto } from '../../api/tipos';
-import { puedeRebajar, textoUnidades, totalVenta } from '../../shared/existencias';
+import { precioBloqueado, puedeAjustar, puedeRebajar, textoUnidades, textoVenta, totalVenta } from '../../shared/existencias';
 import { cop, CopPipe, FechaPipe, HacePipe } from '../../shared/pipes';
 import { Avatar } from '../../shared/ui/avatar';
 import { Estrellas } from '../../shared/ui/estrellas';
@@ -9,7 +9,8 @@ import { Icono } from '../../shared/ui/icono';
 import { ImagenPublicacion } from '../../shared/ui/imagen-publicacion';
 import { InsigniaModo } from '../../shared/ui/insignia-modo';
 
-export type AccionSolicitud = 'aceptar' | 'contraofertar' | 'rechazar' | 'cancelar' | 'confirmar' | 'noConcretada' | 'calificar' | 'evidencias';
+export type AccionSolicitud = 'aceptar' | 'contraofertar' | 'rechazar' | 'cancelar' | 'confirmar' | 'noConcretada' | 'calificar' | 'evidencias'
+  | 'ajustar' | 'aceptarAjuste' | 'rechazarAjuste' | 'retirarAjuste';
 
 @Component({
   selector: 'app-tarjeta-solicitud',
@@ -163,6 +164,25 @@ export type AccionSolicitud = 'aceptar' | 'contraofertar' | 'rechazar' | 'cancel
         </div>
       }
 
+      @if (s.estado === 'Aceptada' && s.publicacionConExistencias) {
+        @if (s.ajusteEnCurso) {
+          <div class="mx-5 mb-4 rounded-2xl border-2 border-sol-300 bg-sol-50 p-4 text-sm dark:border-sol-500/40 dark:bg-sol-500/10" role="status" data-ajuste>
+            <p class="font-semibold">{{ s.ajustePropuestoPorMi ? 'Propusiste ajustar la venta' : (otra()?.nombre ?? 'La otra persona') + ' propone ajustar la venta' }}</p>
+            <p class="mt-1 font-display text-lg font-extrabold tabular-nums">{{ ajusteTexto() }}</p>
+            <p class="text-xs text-tenue">Ahora: {{ ventaActual() }}.</p>
+            <p class="mt-2 text-xs">
+              @if (s.ajustePropuestoPorMi) {
+                Esperando su respuesta. Hasta entonces no se puede confirmar la entrega.
+              } @else {
+                Acéptalo o recházalo. Hasta que respondas no se puede confirmar la entrega, y si lo aceptas las dos partes confirman la entrega de nuevo.
+              }
+            </p>
+          </div>
+        } @else if (s.ajustesRestantes) {
+          <p class="mx-5 mb-4 text-xs text-tenue" data-ayuda-ajuste>{{ ayudaAjuste() }}</p>
+        }
+      }
+
       @if (acciones().length || s.conversacionId) {
         <footer class="flex flex-wrap justify-end gap-2 border-t border-borde bg-superficie-2/40 px-5 py-3">
           @if (s.conversacionId) {
@@ -185,6 +205,21 @@ export class TarjetaSolicitud {
   protected readonly origen = (o: { condicion?: string | null; esMercanciaNueva?: boolean | null }) => infoOrigen(o).etiqueta;
 
   protected readonly unidades = textoUnidades;
+  /** "5 unidades × $10.000 = $50.000": la venta como está acordada hoy. */
+  protected readonly ventaActual = computed(() => textoVenta(this.solicitud().cantidad, this.solicitud().precioPropuestoCop));
+  /** Lo que quedaría si se acepta el ajuste en curso (el precio es el mismo si el ajuste no lo cambia). */
+  protected readonly ajusteTexto = computed(() => {
+    const s = this.solicitud();
+    return textoVenta(s.ajusteCantidad, s.ajustePrecioCop ?? s.precioPropuestoCop);
+  });
+  /** Cuándo y cómo se ajusta una venta aceptada: el precio solo hasta que alguien confirme la entrega. */
+  protected readonly ayudaAjuste = computed(() => {
+    const s = this.solicitud();
+    if (!s.soyDuenio) return 'Si las unidades entregadas no son las acordadas, usa «Ajustar la venta» antes de confirmar la entrega.';
+    return precioBloqueado(s)
+      ? 'Con «Ajustar la venta» puedes cambiar las unidades. El precio ya no se puede cambiar: alguien confirmó la entrega.'
+      : 'Con «Ajustar la venta» puedes cambiar las unidades y el precio hasta que alguien confirme la entrega. La otra persona debe aceptarlo.';
+  });
   protected readonly total = computed(() => totalVenta(this.solicitud().precioPropuestoCop, this.solicitud().cantidad));
   /** El vendedor puede dar un precio por cantidad a esta venta (de varias unidades, mientras se negocia). */
   protected readonly rebajable = computed(() => puedeRebajar(this.solicitud()));
@@ -270,10 +305,19 @@ export class TarjetaSolicitud {
           : { accion: 'aceptar', texto: 'Aceptar contraoferta', icono: 'check', clase: 'btn-primario' });
       }
     }
+    // Un ajuste de la venta en curso lo responde quien NO lo propuso (o lo retira quien lo propuso); mientras tanto no se confirma.
+    if (s.estado === 'Aceptada' && s.ajusteEnCurso) {
+      if (s.ajustePropuestoPorMi) lista.push({ accion: 'retirarAjuste', texto: 'Retirar mi ajuste', icono: 'x', clase: 'btn-fantasma' });
+      else {
+        lista.push({ accion: 'rechazarAjuste', texto: 'Rechazar ajuste', icono: 'x', clase: 'btn-fantasma' });
+        lista.push({ accion: 'aceptarAjuste', texto: 'Aceptar ajuste', icono: 'check', clase: 'btn-primario' });
+      }
+    }
+    if (puedeAjustar(s)) lista.push({ accion: 'ajustar', texto: 'Ajustar la venta', icono: 'repeat', clase: 'btn-secundario' });
     // Quien ya confirmó no puede desdecirse; quien no ha confirmado puede indicar que no se concretó.
     if (s.estado === 'Aceptada' && !this.miConfirmacion()) {
       lista.push({ accion: 'noConcretada', texto: 'No se concretó', icono: 'alerta', clase: 'btn-fantasma' });
-      lista.push({ accion: 'confirmar', texto: 'Confirmar entrega', icono: 'apreton', clase: 'btn-primario' });
+      if (!s.ajusteEnCurso) lista.push({ accion: 'confirmar', texto: 'Confirmar entrega', icono: 'apreton', clase: 'btn-primario' });
     }
     if (s.evidencias) lista.push({ accion: 'evidencias', texto: s.evidencias === 1 ? 'Foto de la entrega' : `Fotos de la entrega (${s.evidencias})`, icono: 'camara', clase: 'btn-fantasma' });
     if (s.puedoCalificar) lista.push({ accion: 'calificar', texto: 'Calificar', icono: 'estrella', clase: 'btn-sol' });

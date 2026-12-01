@@ -163,3 +163,69 @@ describe('TarjetaSolicitud (publicación con existencias)', () => {
     expect(botones(el)).toContain('Confirmar entrega');
   });
 });
+
+describe('TarjetaSolicitud (ajuste de una venta aceptada)', () => {
+  const aceptada: SolicitudDto = {
+    id: 's1',
+    publicacionId: 'p1',
+    publicacionTitulo: 'Camisetas nuevas',
+    modo: 'Compra',
+    estado: 'Aceptada',
+    mensaje: 'Las quiero',
+    fechaSolicitud: '2026-12-01T10:00:00Z',
+    propietario: { id: 'u1', nombre: 'Ana' },
+    solicitante: { id: 'u2', nombre: 'Beto' },
+    ofrecidas: [],
+    publicacionConExistencias: true,
+    cantidad: 5,
+    precioPropuestoCop: 10000,
+    ajustesRestantes: 3,
+  } as SolicitudDto;
+
+  function crear(s: Partial<SolicitudDto>) {
+    TestBed.configureTestingModule({ imports: [TarjetaSolicitud], providers: [provideRouter([])] });
+    const f = TestBed.createComponent(TarjetaSolicitud);
+    f.componentRef.setInput('solicitud', { ...aceptada, ...s });
+    f.detectChanges();
+    return f.nativeElement as HTMLElement;
+  }
+  const botones = (el: HTMLElement) => [...el.querySelectorAll('footer button')].map((b) => b.textContent?.trim());
+
+  it('una venta aceptada se puede ajustar antes de confirmar, y la ayuda dice hasta cuándo se cambia el precio', () => {
+    const el = crear({ soyDuenio: true });
+    expect(botones(el)).toEqual(['Ajustar la venta', 'No se concretó', 'Confirmar entrega']);
+    expect(el.querySelector('[data-ayuda-ajuste]')?.textContent).toContain('hasta que alguien confirme la entrega');
+  });
+
+  it('con una entrega confirmada el vendedor ve que el precio ya no se cambia, pero las unidades sí', () => {
+    const el = crear({ soyDuenio: true, confirmadaPorSolicitante: true });
+    expect(botones(el)).toContain('Ajustar la venta');
+    expect(el.querySelector('[data-ayuda-ajuste]')?.textContent).toContain('El precio ya no se puede cambiar');
+  });
+
+  it('quien compra recibe la pista de ajustar si las unidades entregadas no son las acordadas', () => {
+    const el = crear({ soyDuenio: false });
+    expect(el.querySelector('[data-ayuda-ajuste]')?.textContent).toContain('antes de confirmar la entrega');
+  });
+
+  it('quien propuso un ajuste lo ve esperando, puede retirarlo y no puede confirmar la entrega', () => {
+    const el = crear({ soyDuenio: false, ajusteEnCurso: true, ajustePropuestoPorMi: true, ajusteCantidad: 3 });
+    expect(el.querySelector('[data-ajuste]')?.textContent).toContain('Propusiste ajustar la venta');
+    expect(el.querySelector('[data-ajuste]')?.textContent).toMatch(/3 unidades × \$\s?10\.000 = \$\s?30\.000/);
+    expect(el.querySelector('[data-ajuste]')?.textContent).toMatch(/Ahora: 5 unidades × \$\s?10\.000 = \$\s?50\.000/);
+    expect(botones(el)).toEqual(['Retirar mi ajuste', 'No se concretó']);
+  });
+
+  it('quien debe responder acepta o rechaza, y el precio nuevo se ve en el total', () => {
+    const el = crear({ soyDuenio: false, ajusteEnCurso: true, ajustePropuestoPorMi: false, ajusteCantidad: 3, ajustePrecioCop: 9000 });
+    expect(el.querySelector('[data-ajuste]')?.textContent).toContain('Ana propone ajustar la venta');
+    expect(el.querySelector('[data-ajuste]')?.textContent).toMatch(/3 unidades × \$\s?9\.000 = \$\s?27\.000/);
+    expect(botones(el)).toEqual(['Rechazar ajuste', 'Aceptar ajuste', 'No se concretó']);
+  });
+
+  it('sin ajustes restantes, o en un objeto único, no hay botón de ajustar', () => {
+    expect(botones(crear({ soyDuenio: true, ajustesRestantes: 0 }))).not.toContain('Ajustar la venta');
+    TestBed.resetTestingModule();
+    expect(botones(crear({ soyDuenio: true, publicacionConExistencias: false }))).not.toContain('Ajustar la venta');
+  });
+});

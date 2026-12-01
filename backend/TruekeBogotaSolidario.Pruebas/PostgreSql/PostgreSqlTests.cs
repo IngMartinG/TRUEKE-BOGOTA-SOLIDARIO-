@@ -448,6 +448,10 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
                 ALTER TABLE "Solicitudes" ADD "ComplementoCop" numeric(18,2);
                 ALTER TABLE "Solicitudes" ADD "ComplementoLoPagaSolicitante" boolean;
                 ALTER TABLE "Solicitudes" ADD "Cantidad" integer NOT NULL DEFAULT 1;
+                ALTER TABLE "Solicitudes" ADD "AjusteCantidad" integer;
+                ALTER TABLE "Solicitudes" ADD "AjustePrecioCop" numeric(18,2);
+                ALTER TABLE "Solicitudes" ADD "AjustePropuestoPorDuenio" boolean;
+                ALTER TABLE "Solicitudes" ADD "Ajustes" integer NOT NULL DEFAULT 0;
                 ALTER TABLE "Usuarios" ADD "DescripcionNegocio" character varying(600);
                 ALTER TABLE "Usuarios" ADD "HorarioNegocio" character varying(120);
                 ALTER TABLE "Usuarios" ADD "NitVerificadoUtc" timestamp with time zone;
@@ -486,7 +490,8 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
                     DROP COLUMN "EsMercanciaNueva", DROP COLUMN "UnidadesDisponibles", DROP COLUMN "UnidadesApartadas",
                     DROP COLUMN "UnidadesVendidas";
                 ALTER TABLE "Transacciones" DROP COLUMN "VentaMercanciaNueva", DROP COLUMN "Cantidad";
-                ALTER TABLE "Solicitudes" DROP COLUMN "ComplementoCop", DROP COLUMN "ComplementoLoPagaSolicitante", DROP COLUMN "Cantidad";
+                ALTER TABLE "Solicitudes" DROP COLUMN "ComplementoCop", DROP COLUMN "ComplementoLoPagaSolicitante", DROP COLUMN "Cantidad",
+                    DROP COLUMN "AjusteCantidad", DROP COLUMN "AjustePrecioCop", DROP COLUMN "AjustePropuestoPorDuenio", DROP COLUMN "Ajustes";
                 ALTER TABLE "Usuarios" DROP COLUMN "DescripcionNegocio", DROP COLUMN "HorarioNegocio", DROP COLUMN "NitVerificadoUtc",
                     DROP COLUMN "NitRechazadoUtc", DROP COLUMN "ResumenSemanal", DROP COLUMN "ResumenSemanalEnviadoUtc", DROP COLUMN "FotoPublicaUrl";
                 """);
