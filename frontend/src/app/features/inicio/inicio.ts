@@ -298,6 +298,9 @@ import { impactoVisible, ResumenImpacto } from '../../shared/ui/resumen-impacto'
               <li class="rounded-2xl bg-white/60 p-4 backdrop-blur">
                 <p class="text-sm font-semibold text-bosque-900/70">{{ g.modo }}</p>
                 <p class="font-display text-3xl font-extrabold">+{{ g.puntos }}</p>
+                @if (g.nota) {
+                  <p class="mt-1 text-xs font-semibold text-bosque-900/70" data-nota-puntos>{{ g.nota }}</p>
+                }
               </li>
             }
           </ul>
@@ -404,8 +407,13 @@ export default class Inicio {
   protected readonly politica = toSignal(this.cuenta.politica$.pipe(catchError(() => of(null))));
   protected readonly ganancias = () =>
     [
-      { modo: 'Bienvenida', puntos: this.politica()?.puntosBienvenida ?? 10 },
-      ...MODOS.map((m) => ({ modo: INFO_MODO[m].etiqueta, puntos: this.puntosModo(m) })),
+      { modo: 'Bienvenida', puntos: this.politica()?.puntosBienvenida ?? 10, nota: null as string | null },
+      // Una venta de producto nuevo da menos que una de segunda mano: se aclara para que nadie espere los 5.
+      ...MODOS.map((m) => ({
+        modo: INFO_MODO[m].etiqueta,
+        puntos: this.puntosModo(m),
+        nota: m === 'Compra' ? `${this.politica()?.puntosVentaMercanciaNueva ?? 1} si es producto nuevo` : null,
+      })),
     ];
 
   protected readonly fondoModo: Record<string, string> = {
