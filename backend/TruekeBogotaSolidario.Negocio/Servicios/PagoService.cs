@@ -98,13 +98,19 @@ public sealed class PagoService : IPagoService
     public async Task<CotizacionDto?> CotizarAsync(Guid actorId, ConceptoPagoDto concepto)
     {
         var u = await CargarUsuarioAsync(actorId);
-        var c = CotizarInterno(u, (ConceptoPago)(int)concepto, Ahora, puntosAUsar: 0);
+        var c = CotizarInterno(u, (ConceptoPago)(int)concepto, Ahora, puntosAUsar: 0, _opciones.VentasHabilitadas);
         return c is null ? null : ADto(c, u.SaldoEcoPuntos);
     }
 
     /// <summary>Destacar y Verificar: descuento del plan (Premium 15 %, Empresa 20 %) y los Eco-Puntos que la persona elija.</summary>
-    private static CotizacionBeneficio? CotizarInterno(Usuario u, ConceptoPago concepto, DateTime ahora, int puntosAUsar)
+    /// <remarks>
+    /// Lanzamiento sin cobro: verificar la cuenta no cuesta nada (ni pesos ni Eco-Puntos). El control real es la revisión manual
+    /// del documento por el equipo, que aprueba o rechaza desde administración.
+    /// </remarks>
+    private static CotizacionBeneficio? CotizarInterno(Usuario u, ConceptoPago concepto, DateTime ahora, int puntosAUsar, bool ventasHabilitadas)
     {
+        if (concepto == ConceptoPago.Verificar && !ventasHabilitadas)
+            return new CotizacionBeneficio(PoliticaEcoPuntos.PrecioVerificarCop, 0, 0, 0, PoliticaEcoPuntos.PrecioVerificarCop, 0, 0);
         var descuentoPlan = PoliticaEcoPuntos.DescuentoPlan(u.PlanEfectivo(ahora));
         return concepto switch
         {
@@ -145,7 +151,7 @@ public sealed class PagoService : IPagoService
                 if (pub is null || pub.PropietarioId != actorId) throw new NoEncontradoException("Publicación no encontrada.");
                 pub.ValidarPuedeDestacarse(ahora);
                 publicacionId = pub.Id;
-                cotizacion = CotizarInterno(u, concepto, ahora, r.PuntosAUsar)!;
+                cotizacion = CotizarInterno(u, concepto, ahora, r.PuntosAUsar, _opciones.VentasHabilitadas)!;
                 monto = cotizacion.TotalCop;
                 break;
             }
@@ -156,7 +162,9 @@ public sealed class PagoService : IPagoService
                 if (_almacen.Habilitado) documento = await _almacen.ValidarArchivoPropioAsync(r.DocumentoUrl, actorId, TipoArchivoDto.Documento, ct);
                 else ValidadorUrls.ExigirHostPermitido(r.DocumentoUrl, _urls.HostsPermitidosDocumentos, "El documento");
                 u.ValidarPuedeSolicitarVerificacion(documento);
-                cotizacion = CotizarInterno(u, concepto, ahora, r.PuntosAUsar)!;
+                if (!_opciones.VentasHabilitadas && r.PuntosAUsar > 0)
+                    throw new ReglaDeNegocioException("Durante el lanzamiento la verificación es gratis: no necesitas Eco-Puntos.");
+                cotizacion = CotizarInterno(u, concepto, ahora, r.PuntosAUsar, _opciones.VentasHabilitadas)!;
                 monto = cotizacion.TotalCop;
                 break;
             }
@@ -214,8 +222,8 @@ public sealed class PagoService : IPagoService
     private async Task<PagoIniciadoDto> AplicarConPuntosAsync(Usuario u, ConceptoPago concepto, CotizacionBeneficio c, Guid? publicacionId,
         string? documento, DateTime ahora)
     {
-        var referencia = "PTS-" + Guid.NewGuid().ToString("N");
-        u.DebitarEcoPuntos(c.PuntosACanjear, ConceptoEcoPuntos.CanjeDescuento, publicacionId ?? u.Id, NombreConcepto(concepto));
+        var referencia = (c.PuntosACanjear > 0 ? "PTS-" : "GRATIS-") + Guid.NewGuid().ToString("N");
+        if (c.PuntosACanjear > 0) u.DebitarEcoPuntos(c.PuntosACanjear, ConceptoEcoPuntos.CanjeDescuento, publicacionId ?? u.Id, NombreConcepto(concepto));
         if (concepto == ConceptoPago.Destacar)
         {
             var pub = await _pubs.ObtenerPorIdAsync(publicacionId!.Value) ?? throw new NoEncontradoException("Publicación no encontrada.");
@@ -226,7 +234,7 @@ public sealed class PagoService : IPagoService
             u.SolicitarVerificacion(documento ?? "");
         }
         await _uow.GuardarCambiosAsync();
-        _log.LogInformation("{Concepto} pagado con {Puntos} Eco-Puntos ({Referencia})", concepto, c.PuntosACanjear, referencia);
+        _log.LogInformation("{Concepto} aplicado con {Puntos} Eco-Puntos ({Referencia})", concepto, c.PuntosACanjear, referencia);
         if (concepto == ConceptoPago.Verificar) await AvisarVerificacionAsync(u.Id);
         return new PagoIniciadoDto(referencia, concepto.ToString(), 0, 0, Moneda, "EcoPuntos", null, null, ADto(c, u.SaldoEcoPuntos), ahora,
             AplicadoConPuntos: true);

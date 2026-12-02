@@ -233,8 +233,8 @@ interface Servicio {
             <app-icono nombre="regalo" [tamano]="18" />Durante el lanzamiento no cobramos dinero
           </p>
           <p class="mt-1 text-tenue">
-            Los pagos en pesos y las recargas están pausados. Puedes destacar o verificar tu cuenta pagando el total con tus Eco-Puntos,
-            y probar Premium gratis. Te avisaremos antes de activar los planes de pago.
+            Los pagos en pesos y las recargas están pausados. Puedes destacar pagando el total con tus Eco-Puntos, verificar tu cuenta
+            sin costo (el equipo revisa tu documento) y probar Premium gratis. Te avisaremos antes de activar los planes de pago.
           </p>
         </div>
       }
@@ -263,7 +263,13 @@ interface Servicio {
             <span class="grid size-12 place-items-center rounded-2xl bg-bosque-50 text-bosque-700 dark:bg-bosque-900 dark:text-bosque-200"><app-icono [nombre]="s.icono" [tamano]="24" /></span>
             <h3 class="mt-4 text-lg font-bold">{{ s.titulo }}</h3>
             <p class="mt-1 text-sm text-tenue">{{ s.descripcion }}</p>
-            <p class="mt-4 font-display text-3xl font-extrabold">{{ s.precio | cop }}<span class="text-sm font-medium text-tenue">{{ s.extra }}</span></p>
+            <p class="mt-4 font-display text-3xl font-extrabold" data-precio-servicio>
+              @if (s.concepto === 'Verificar' && !ventas()) {
+                Gratis<span class="text-sm font-medium text-tenue"> durante el lanzamiento</span>
+              } @else {
+                {{ s.precio | cop }}<span class="text-sm font-medium text-tenue">{{ s.extra }}</span>
+              }
+            </p>
             <ul class="mt-4 flex-1 space-y-2 text-sm">
               @for (b of s.beneficios; track b) {
                 <li class="flex gap-2"><app-icono nombre="check" [tamano]="16" class="mt-0.5 shrink-0 text-bosque-600" />{{ b }}</li>
@@ -428,6 +434,10 @@ interface Servicio {
             <p class="text-sm text-tenue">Tu plan vence el {{ resumen.value()?.planVigenteHasta | fecha }}: los {{ duracionPlan() }} días se suman a partir de esa fecha.</p>
           }
         } @else if (usaGratis()) {
+        } @else if (verificacionGratis()) {
+          <p class="rounded-2xl border border-bosque-200 bg-bosque-50 p-4 text-sm dark:border-bosque-700/50 dark:bg-bosque-900/40" data-verificacion-gratis>
+            <strong>Sin costo durante el lanzamiento.</strong> No pagas ni usas Eco-Puntos: el equipo revisa tu documento y te avisa el resultado.
+          </p>
         } @else if (cotizacion.value(); as c) {
           <fieldset class="space-y-3 rounded-2xl border border-borde p-4">
             <legend class="px-1 text-sm font-semibold">Usar mis Eco-Puntos <span class="font-normal text-tenue">· tienes {{ c.saldoEcoPuntos | numero }} · 1 punto = {{ copPorPunto() | cop }}</span></legend>
@@ -490,7 +500,7 @@ interface Servicio {
           <div class="esqueleto h-28"></div>
         }
         <!-- Factura: se elige en cada pago y queda registrado (evidencia ante reclamos) -->
-        <fieldset class="space-y-2" [hidden]="usaGratis() || cubreTodo()">
+        <fieldset class="space-y-2" [hidden]="usaGratis() || cubreTodo() || verificacionGratis()">
           <legend class="etiqueta">¿A nombre de quién emitimos la factura electrónica?</legend>
           <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 transition"
             [class]="facturaANombre() === true ? 'border-bosque-500 bg-bosque-50/60 dark:bg-bosque-900/30' : 'border-borde hover:border-bosque-300'">
@@ -523,7 +533,7 @@ interface Servicio {
             </label>
           }
         </fieldset>
-        <p class="text-xs text-tenue" [hidden]="usaGratis() || cubreTodo()">
+        <p class="text-xs text-tenue" [hidden]="usaGratis() || cubreTodo() || verificacionGratis()">
           Al pagar aceptas los <a routerLink="/terminos" class="enlace" target="_blank">términos<span class="sr-only"> (abre otra pestaña)</span></a>.
           Tienes 5 días hábiles para retractarte si el servicio aún no ha comenzado
           (<a routerLink="/terminos" fragment="retracto" class="enlace" target="_blank">retracto y reversión<span class="sr-only"> (abre otra pestaña)</span></a>).
@@ -540,7 +550,9 @@ interface Servicio {
           </button>
         } @else {
           <button type="button" class="btn btn-primario" [disabled]="!compraLista() || pagando()" (click)="pagar()">
-            @if (cubreTodo()) {
+            @if (verificacionGratis()) {
+              <app-icono nombre="verificado" [tamano]="16" />{{ pagando() ? 'Enviando…' : 'Enviar a revisión' }}
+            } @else if (cubreTodo()) {
               <app-icono nombre="moneda" [tamano]="16" />{{ pagando() ? 'Aplicando…' : 'Usar ' + puntosAUsar() + ' Eco-Puntos' }}
             } @else {
               <app-icono nombre="candado" [tamano]="16" />{{ pagando() ? 'Procesando…' : 'Ir a pagar' }}
@@ -639,7 +651,11 @@ export default class EcoPuntos {
         icono: 'verificado',
         precio: p?.precioVerificarCop ?? 20000,
         extra: ' pago único',
-        beneficios: ['Insignia visible en tu perfil y en tus publicaciones', 'Apareces en el filtro de verificados', enPuntos(p?.puntosVerificar)],
+        beneficios: [
+          'Insignia visible en tu perfil y en tus publicaciones',
+          'Apareces en el filtro de verificados',
+          this.ventas() ? enPuntos(p?.puntosVerificar) : 'Sin costo: el equipo revisa tu documento',
+        ],
       },
       {
         concepto: 'Premium',
@@ -687,6 +703,8 @@ export default class EcoPuntos {
   }
   protected readonly destacadosGratis = computed(() => this.resumen.value()?.destacadosGratisRestantes ?? 0);
   protected readonly usaGratis = computed(() => this.conceptoCompra() === 'Destacar' && this.destacadosGratis() > 0);
+  /** Lanzamiento sin cobro: verificar la cuenta no cuesta nada; el control es la revisión manual del documento. */
+  protected readonly verificacionGratis = computed(() => this.conceptoCompra() === 'Verificar' && !this.ventas());
 
   /** Eco-Puntos que la persona eligió usar en Destacar o Verificar (nunca se canjean solos). */
   protected readonly puntosAUsar = signal(0);
@@ -795,6 +813,7 @@ export default class EcoPuntos {
     stream: ({ params }) => this.api.cotizacion(params),
   });
   protected readonly compraLista = computed(() => {
+    if (this.verificacionGratis()) return !!this.documentoUrl();
     if (!this.ventas() && !this.cubreTodo()) return false; // lanzamiento sin cobro: solo lo que cubren los Eco-Puntos
     if (!this.facturaLista() && !this.cubreTodo()) return false;
     switch (this.conceptoCompra()) {
@@ -883,7 +902,7 @@ export default class EcoPuntos {
     await this.iniciar({
       concepto,
       publicacionId: concepto === 'Destacar' ? this.publicacionId() : null,
-      puntosAUsar: concepto === 'Destacar' || concepto === 'Verificar' ? this.puntosAUsar() : 0,
+      puntosAUsar: concepto === 'Destacar' || (concepto === 'Verificar' && !this.verificacionGratis()) ? this.puntosAUsar() : 0,
       documentoUrl: concepto === 'Verificar' ? this.documentoUrl() : null,
       montoRecargaCop: concepto === 'Recarga' ? this.montoRecarga() : null,
       facturaANombre: this.facturaANombre() === true, // con todo en puntos no hay factura: el backend no la pide
@@ -933,7 +952,9 @@ export default class EcoPuntos {
         this.sesion.recargarUsuario();
         this.avisos.puntos(
           pago.concepto === 'Destacar' ? '¡Publicación destacada!' : 'Verificación enviada',
-          `Usaste ${r.puntosAUsar} Eco-Puntos. ${pago.concepto === 'Destacar' ? 'Ya aparece primero.' : 'El equipo revisará tu documento.'}`,
+          (r.puntosAUsar ?? 0) > 0
+            ? `Usaste ${r.puntosAUsar} Eco-Puntos. ${pago.concepto === 'Destacar' ? 'Ya aparece primero.' : 'El equipo revisará tu documento.'}`
+            : 'Sin costo: el equipo revisará tu documento y te avisará el resultado.',
         );
       } else if (pago.proveedor === 'Wompi' && pago.llavePublica) {
         if (esOrigenLocal()) {
