@@ -1024,9 +1024,10 @@ publicado por unidad y solo el vendedor lo cambia en una venta concreta, con la 
 - **Textos (PR 4):** términos versión 2026-12-01, asistente y Centro de ayuda («¿Puedo vender varias unidades del mismo producto?»).
 - Pruebas: `ExistenciasTests` (unidades, precio, tope, ajuste), `existencias.spec.ts`, `existencias-modal.spec.ts`, `terminos.spec.ts`
   y `frontend/e2e/existencias.spec.ts` (dos personas: publicar con varias unidades, comprar, aceptar, ajustar, entregar, contador).
-- **Pendiente del dueño:** cómo verificará su identidad un vendedor mientras no haya cobros (con los cobros apagados el plan Negocio
-  no se puede comprar y verificar exige cubrir todo el precio con Eco-Puntos); que el abogado revise el tope de 20 unidades y los
-  términos antes de fusionar el PR 4.
+- **Verificación sin cobro (2026-12-02):** con `VentasHabilitadas=false` verificar la cuenta cuesta 0 (ni pesos ni Eco-Puntos): se sube el
+  documento, queda «Pendiente» y el equipo lo aprueba o rechaza desde administración (referencia `GRATIS-…`). Con los cobros activos
+  vuelve a costar $20.000 (o 200 puntos). Así un vendedor puede superar el tope de 20 unidades sin cobros.
+- **Pendiente del dueño:** que el abogado revise el tope de 20 unidades y los términos de 2026-12-01.
 
 ## Revisión de un plan externo de producto (2026-10-29)
 Se revisó un paquete de documentos con bloques de producto (impacto, fundaciones, empresas, monetización, retención) y roles.

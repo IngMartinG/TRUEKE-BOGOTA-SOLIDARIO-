@@ -91,6 +91,16 @@ describe('Lanzamiento sin cobro', () => {
     expect(el.textContent).not.toContain('combínalos con pesos');
   });
 
+  it('la tarjeta de verificar se ofrece gratis y sin hablar de pagar con puntos', () => {
+    const tarjetas = Array.from(montar(false).querySelectorAll('[data-precio-servicio]')).map((e) => (e.textContent ?? '').replace(/\s+/g, ' '));
+    expect(tarjetas.some((t) => t.includes('Gratis') && t.includes('durante el lanzamiento'))).toBe(true);
+  });
+
+  it('con ventas activas verificar vuelve a mostrar su precio', () => {
+    const tarjetas = Array.from(montar().querySelectorAll('[data-precio-servicio]')).map((e) => e.textContent ?? '');
+    expect(tarjetas.some((t) => t.includes('Gratis'))).toBe(false);
+  });
+
   it('con ventas activas no muestra el aviso de lanzamiento', () => {
     const el = montar();
     expect(el.querySelector('#lanzamiento')).toBeNull();

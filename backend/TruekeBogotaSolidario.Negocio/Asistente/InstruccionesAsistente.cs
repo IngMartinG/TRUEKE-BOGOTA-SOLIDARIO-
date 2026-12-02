@@ -60,7 +60,7 @@ public static class InstruccionesAsistente
         sb.AppendLine($"- Premium: {Cop(p.PrecioPremiumCop)}/mes ({p.DestacadosGratisPremium} destacados gratis, {p.DescuentoPremiumPorcentaje} % de descuento, {p.MaxPublicacionesPremium} publicaciones). Empresa: {Cop(p.PrecioEmpresaCop)}/mes ({p.DestacadosGratisEmpresa} destacados gratis, {p.DescuentoEmpresaPorcentaje} %, {p.MaxPublicacionesEmpresa} publicaciones). Gratis: {p.MaxPublicacionesIndividual} publicaciones.");
         sb.AppendLine($"- Recarga: {p.CopPorEcoPunto} COP = 1 Eco-Punto.");
         if (!ventasHabilitadas)
-            sb.AppendLine("- IMPORTANTE: durante el lanzamiento los pagos con dinero están pausados. Los beneficios se pueden pagar solo si los Eco-Puntos alcanzan para el total. Quien quiera ayudar puede hacer un aporte voluntario en /apoya.");
+            sb.AppendLine("- IMPORTANTE: durante el lanzamiento los pagos con dinero están pausados. Destacar solo se puede pagar si los Eco-Puntos alcanzan para el total. Verificar la cuenta no cuesta nada: se sube el documento y el equipo lo revisa. Quien quiera ayudar puede hacer un aporte voluntario en /apoya.");
         sb.Append("Fecha actual (UTC): ").AppendLine(ahoraUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         return sb.ToString();
     }

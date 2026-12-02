@@ -81,6 +81,48 @@ public class VentasPausadasTests
     }
 
     [Fact]
+    public async Task Verificar_es_gratis_durante_el_lanzamiento_y_queda_en_revision_sin_tocar_los_puntos()
+    {
+        using var e = SinVentas();
+        var (ana, _) = await PreparadoAsync(e);
+        var saldo = (await e.EnScopeAsync<IEcoPuntosService, EcoPuntosResumenDto>(s => s.ResumenAsync(ana))).Saldo;
+
+        var cot = await e.EnScopeAsync<IPagoService, CotizacionDto?>(s => s.CotizarAsync(ana, ConceptoPagoDto.Verificar));
+        Assert.Equal(0, cot!.TotalCop);
+        Assert.Equal(0, cot.PuntosACanjear);
+
+        var pago = await IniciarAsync(e, ana, new IniciarPagoRequest { Concepto = ConceptoPagoDto.Verificar, DocumentoUrl = "https://docs.test/cedula.pdf" });
+
+        Assert.True(pago.AplicadoConPuntos);
+        Assert.Equal(0, pago.MontoCop);
+        Assert.StartsWith("GRATIS-", pago.Referencia);
+        Assert.Equal(saldo, (await e.EnScopeAsync<IEcoPuntosService, EcoPuntosResumenDto>(s => s.ResumenAsync(ana))).Saldo);
+        var perfil = await e.EnScopeAsync<IAuthService, UsuarioDto>(s => s.ObtenerPerfilAsync(ana));
+        Assert.Equal("Pendiente", perfil.EstadoVerificacion);
+    }
+
+    [Fact]
+    public async Task Verificar_gratis_sigue_exigiendo_el_documento_y_no_acepta_puntos()
+    {
+        using var e = SinVentas();
+        var (ana, _) = await PreparadoAsync(e, puntosExtra: 500);
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => IniciarAsync(e, ana, new IniciarPagoRequest { Concepto = ConceptoPagoDto.Verificar }));
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => IniciarAsync(e, ana,
+            new IniciarPagoRequest { Concepto = ConceptoPagoDto.Verificar, DocumentoUrl = "https://docs.test/cedula.pdf", PuntosAUsar = 50 }));
+    }
+
+    [Fact]
+    public async Task Con_los_cobros_activos_verificar_sigue_costando()
+    {
+        using var e = new EntornoNegocio();
+        var (ana, _) = await PreparadoAsync(e, 0);
+        var cot = await e.EnScopeAsync<IPagoService, CotizacionDto?>(s => s.CotizarAsync(ana, ConceptoPagoDto.Verificar));
+        Assert.Equal(PoliticaEcoPuntos.PrecioVerificarCop, cot!.PrecioBaseCop);
+        Assert.True(cot.TotalCop > 0);
+    }
+
+    [Fact]
     public async Task Un_pago_iniciado_antes_de_pausar_se_aprueba_igual()
     {
         using var e = SinVentas();
