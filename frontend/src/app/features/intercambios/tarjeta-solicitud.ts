@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ETIQUETA_ESTADO_SOLICITUD, infoOrigen, INFO_MODO, type ModoDto, type SolicitudDto } from '../../api/tipos';
+import { ETIQUETA_ESTADO_SOLICITUD, infoOrigen, INFO_MODO, PUNTOS_VENTA_MERCANCIA_NUEVA, type ModoDto, type SolicitudDto } from '../../api/tipos';
 import { precioBloqueado, puedeAjustar, puedeRebajar, textoUnidades, textoVenta, totalVenta } from '../../shared/existencias';
 import { cop, CopPipe, FechaPipe, HacePipe } from '../../shared/pipes';
 import { Avatar } from '../../shared/ui/avatar';
@@ -243,10 +243,11 @@ export class TarjetaSolicitud {
     this.solicitud().soyDuenio ? !!this.solicitud().confirmadaPorSolicitante : !!this.solicitud().confirmadaPorDuenio,
   );
 
-  /** Una venta de una publicación con existencias es de mercancía nueva: da 1 Eco-Punto (no los 5 de una compra de segunda mano). */
+  /** Una venta de mercancía nueva (con o sin varias unidades) da 1 Eco-Punto, no los 5 de una compra de segunda mano. */
   private readonly puntos = computed(() => {
     const s = this.solicitud();
-    return s.publicacionConExistencias && s.modo === 'Compra' ? 1 : (INFO_MODO[s.modo as ModoDto]?.puntos ?? 0);
+    const esVentaDeMercancia = s.modo === 'Compra' && (s.publicacionEsMercanciaNueva || s.publicacionConExistencias);
+    return esVentaDeMercancia ? PUNTOS_VENTA_MERCANCIA_NUEVA : (INFO_MODO[s.modo as ModoDto]?.puntos ?? 0);
   });
 
   protected readonly hitos = computed(() => {

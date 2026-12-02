@@ -229,3 +229,29 @@ describe('TarjetaSolicitud (ajuste de una venta aceptada)', () => {
     expect(botones(crear({ soyDuenio: true, publicacionConExistencias: false }))).not.toContain('Ajustar la venta');
   });
 });
+
+describe('TarjetaSolicitud (Eco-Puntos de una venta)', () => {
+  const venta: SolicitudDto = {
+    id: 's1', publicacionId: 'p1', publicacionTitulo: 'Bolso', modo: 'Compra', estado: 'Pendiente', mensaje: 'Lo quiero',
+    fechaSolicitud: '2026-12-02T10:00:00Z', propietario: { id: 'u1', nombre: 'Ana' }, solicitante: { id: 'u2', nombre: 'Beto' },
+    ofrecidas: [], contraofertas: 0, contraofertasRestantes: 5, precioPropuestoCop: 50000,
+  } as SolicitudDto;
+
+  function crear(s: Partial<SolicitudDto>) {
+    TestBed.configureTestingModule({ imports: [TarjetaSolicitud], providers: [provideRouter([])] });
+    const f = TestBed.createComponent(TarjetaSolicitud);
+    f.componentRef.setInput('solicitud', { ...venta, ...s });
+    f.detectChanges();
+    return f.nativeElement.textContent as string;
+  }
+
+  it('una venta de mercancía nueva de un solo objeto promete 1 Eco-Punto, no 5', () => {
+    expect(crear({ publicacionEsMercanciaNueva: true })).toContain('+1 Eco-Puntos');
+  });
+
+  it('una compra de segunda mano sigue prometiendo 5, y un trueke con mercancía nueva sus 10', () => {
+    expect(crear({ publicacionEsMercanciaNueva: false })).toContain('+5 Eco-Puntos');
+    TestBed.resetTestingModule();
+    expect(crear({ modo: 'Trueke', publicacionEsMercanciaNueva: true })).toContain('+10 Eco-Puntos');
+  });
+});

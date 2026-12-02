@@ -222,3 +222,33 @@ describe('Unidades de una venta nueva', () => {
     expect(el.textContent).toContain('Precio por unidad');
   });
 });
+
+describe('Eco-Puntos que promete la revisión final', () => {
+  const entradas = { modo: 'Compra', titulo: 'Camisetas de algodón', categoria: '1' };
+  async function revision(formulario: object) {
+    const { fixture, c, el } = await montar(entradas, {}, { precioReferenciaCop: 10_000, ...formulario });
+    fixture.detectChanges();
+    c.pasoMaximo.set(4);
+    c.paso.set(4);
+    fixture.detectChanges();
+    return (el.querySelector('[data-puntos]')?.textContent ?? '').replace(/\s+/g, ' ');
+  }
+
+  it('una venta de mercancía nueva promete 1 Eco-Punto, con las unidades que lleve', async () => {
+    const texto = await revision({ modo: 'Compra', origenNuevo: 'mercancia' });
+    expect(texto).toContain('Cuando completes esta venta');
+    expect(texto).toContain('+1 Eco-Puntos');
+    expect(texto).toContain('sin importar cuántas unidades lleve');
+    TestBed.resetTestingModule();
+    expect(await revision({ modo: 'Compra', origenNuevo: 'mercancia', variasUnidades: true, unidades: 20 })).toContain('+1 Eco-Puntos');
+  });
+
+  it('una compra de segunda mano promete 5 y un trueke con mercancía nueva, 10', async () => {
+    expect(await revision({ modo: 'Compra', condicion: 'Usado', origenNuevo: null })).toContain('+5 Eco-Puntos');
+    TestBed.resetTestingModule();
+    const trueke = await revision({ modo: 'Trueke', origenNuevo: 'mercancia' });
+    expect(trueke).toContain('Cuando completes este trueke');
+    expect(trueke).toContain('+10 Eco-Puntos');
+    expect(trueke).not.toContain('sin importar cuántas unidades');
+  });
+});

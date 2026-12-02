@@ -986,7 +986,9 @@ public sealed record SolicitudDto(Guid Id, Guid PublicacionId, string Publicacio
     // Unidades de la propuesta vigente (1 salvo en una publicación con existencias; ahí el precio de la propuesta es por unidad).
     int Cantidad = 1, bool PublicacionConExistencias = false,
     // Ajuste de una venta ya aceptada: lo que propone una parte (unidades totales y/o precio por unidad) mientras la otra responde.
-    bool AjusteEnCurso = false, int? AjusteCantidad = null, decimal? AjustePrecioCop = null, bool AjustePropuestoPorMi = false, int AjustesRestantes = 0);
+    bool AjusteEnCurso = false, int? AjusteCantidad = null, decimal? AjustePrecioCop = null, bool AjustePropuestoPorMi = false, int AjustesRestantes = 0,
+    // La publicación es mercancía nueva: una venta suya da 1 Eco-Punto (no los 5 de una compra de segunda mano).
+    bool PublicacionEsMercanciaNueva = false);
 
 /// <summary>Lo que se ofrece a cambio en un trueke: datos que ya son públicos en el catálogo.</summary>
 public sealed record PublicacionResumenDto(Guid Id, string Titulo, string? Foto, string Condicion, string Estado, bool EsMercanciaNueva = false);

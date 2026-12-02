@@ -958,6 +958,6 @@ public sealed class SolicitudService : ISolicitudService
             Math.Max(0, Solicitud.MaxContraofertas - s.Contraofertas), pub.Modo == ModoTransaccion.Compra && pub.AceptaTrueke, evidencias,
             s.ComplementoCop, s.ComplementoLoPagaSolicitante, s.Cantidad, pub.TieneExistencias,
             s.TieneAjusteEnCurso, s.AjusteCantidad, s.AjustePrecioCop, s.TieneAjusteEnCurso && s.AjustePropuestoPorDuenio == soyDuenio,
-            Math.Max(0, Solicitud.MaxAjustes - s.Ajustes));
+            Math.Max(0, Solicitud.MaxAjustes - s.Ajustes), pub.EsMercanciaNueva);
     }
 }

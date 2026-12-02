@@ -14510,6 +14510,9 @@
           "ajustesRestantes": {
             "type": "integer",
             "format": "int32"
+          },
+          "publicacionEsMercanciaNueva": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

@@ -60,6 +60,9 @@ export interface InfoOrigen {
   frase: string;
   clase: string;
 }
+/** Eco-Puntos de una venta de mercancía nueva (PoliticaEcoPuntos.PuntosVentaMercanciaNueva): no son los 5 de una compra de segunda mano. */
+export const PUNTOS_VENTA_MERCANCIA_NUEVA = 1;
+
 export const infoOrigen = (p: { condicion?: string | null; esMercanciaNueva?: boolean | null } | null | undefined): InfoOrigen => {
   const cond = infoCondicion(p?.condicion);
   if (p?.esMercanciaNueva && p.condicion === 'Nuevo')
