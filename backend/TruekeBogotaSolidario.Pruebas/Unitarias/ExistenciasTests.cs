@@ -586,6 +586,24 @@ public class ExistenciasTests
         Assert.False((await SolicitudAsync(e, b, solB.Id)).EnEspera); // ya la puede aceptar
     }
 
+    [Fact]
+    public async Task La_solicitud_dice_si_la_publicacion_es_mercancia_nueva_para_prometer_los_puntos_correctos()
+    {
+        using var e = new EntornoNegocio();
+        var (duenio, a, _) = await TresAsync(e, "puntos");
+        var nueva = await PublicarVentaAsync(e, duenio, null, "Bolso nuevo"); // mercancía nueva, objeto único
+        var usada = await e.EnScopeAsync<IPublicacionService, PublicacionDto>(s => s.CrearAsync(duenio, new CrearPublicacionRequest
+        {
+            Titulo = "Bicicleta usada", Descripcion = "En buen estado", CategoriaId = 1, Modo = ModoDto.Compra, PrecioReferenciaCop = 90_000,
+            Condicion = CondicionDto.Usado, Localidad = "Kennedy"
+        }));
+        var solNueva = await PedirAsync(e, a, nueva.Id);
+        var solUsada = await PedirAsync(e, a, usada.Id);
+
+        Assert.True((await SolicitudAsync(e, a, solNueva.Id)).PublicacionEsMercanciaNueva);
+        Assert.False((await SolicitudAsync(e, a, solUsada.Id)).PublicacionEsMercanciaNueva);
+    }
+
     // ---------- Entidad ----------
 
     private static Publicacion NuevaVenta(string titulo = "Camiseta de algodón", bool mercancia = true, int unidades = 10)

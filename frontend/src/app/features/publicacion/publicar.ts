@@ -24,6 +24,7 @@ import {
   infoCondicion,
   INFO_MODO,
   LOCALIDADES,
+  PUNTOS_VENTA_MERCANCIA_NUEVA,
   MATERIALES,
   MODOS,
   nombreMaterial,
@@ -576,7 +577,12 @@ const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
                 </div>
                 <div class="mt-6 flex items-start gap-3 rounded-2xl bg-bosque-50 p-4 text-sm dark:bg-bosque-950/50">
                   <app-icono nombre="moneda" class="shrink-0 text-sol-500" />
-                  <p>Cuando completes este {{ info[modoActual()].etiqueta.toLowerCase() }}, tú y la otra persona ganarán <strong>+{{ info[modoActual()].puntos }} Eco-Puntos</strong>.</p>
+                  <p data-puntos>
+                    Cuando completes {{ objetoDelModo[modoActual()] }}, tú y la otra persona ganarán <strong>+{{ puntosAlCompletar() }} Eco-Puntos</strong>.
+                    @if (ofreceUnidades()) {
+                      Una venta de producto nuevo suma menos que una de segunda mano, sin importar cuántas unidades lleve.
+                    }
+                  </p>
                 </div>
                 @if (!necesidadDeRuta() && sugerencias().length) {
                   <fieldset class="mt-3 rounded-2xl border border-tierra-500/30 p-4" data-sugerencias-fundacion>
@@ -782,6 +788,10 @@ export default class Publicar {
   private esMercancia(): boolean {
     return this.condicionActual() === 'Nuevo' && (this.esNegocio() || this.origenActual() === 'mercancia');
   }
+  /** «este trueke», «esta venta», «esta donación»: para la frase de los Eco-Puntos de la revisión. */
+  protected readonly objetoDelModo: Record<ModoDto, string> = { Trueke: 'este trueke', Compra: 'esta venta', Donacion: 'esta donación' };
+  /** Una venta de mercancía nueva da 1 Eco-Punto (no los 5 de una compra de segunda mano); lo demás, lo de su modo. */
+  protected readonly puntosAlCompletar = computed(() => (this.ofreceUnidades() ? PUNTOS_VENTA_MERCANCIA_NUEVA : INFO_MODO[this.modoActual()].puntos));
   protected readonly maxUnidades = MAX_UNIDADES;
   protected readonly textoUnidades = textoUnidades;
   protected readonly opcionesUnidades = [

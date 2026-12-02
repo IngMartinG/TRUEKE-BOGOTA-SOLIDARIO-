@@ -9791,6 +9791,7 @@ export interface components {
             ajustePropuestoPorMi?: boolean;
             /** Format: int32 */
             ajustesRestantes?: number;
+            publicacionEsMercanciaNueva?: boolean;
         };
         SubidaArchivoDto: {
             urlSubida?: string;
