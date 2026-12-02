@@ -49,6 +49,11 @@ import { preguntasDe } from '../ayuda/conocimiento';
             <span [class]="info[m].clase"><app-icono [nombre]="info[m].icono" [tamano]="12" />{{ info[m].etiqueta }}</span>
             <p class="mt-3 text-sm text-tenue">{{ info[m].descripcion }}</p>
             <p class="mt-4 text-sm font-semibold">Ganas <span class="text-sol-600 dark:text-sol-300">+{{ info[m].puntos }} Eco-Puntos</span> al completarlo.</p>
+            @if (m === 'Compra') {
+              <p class="mt-1 text-xs text-tenue" data-puntos-nuevo>
+                Si es un producto nuevo, ganas {{ politica()?.puntosVentaMercanciaNueva ?? 1 }}: no es de segunda mano.
+              </p>
+            }
           </div>
         }
       </div>
@@ -78,7 +83,7 @@ import { preguntasDe } from '../ayuda/conocimiento';
 })
 export default class ComoFunciona {
   protected readonly sesion = inject(SesionService);
-  private readonly politica = toSignal(inject(CuentaApi).politica$.pipe(catchError(() => of(null))));
+  protected readonly politica = toSignal(inject(CuentaApi).politica$.pipe(catchError(() => of(null))));
   protected readonly info = INFO_MODO;
   protected readonly modos = MODOS;
   protected readonly pasos = [

@@ -123,7 +123,12 @@ export default class Bienvenida {
   protected readonly hechos = computed(() => (this.sesion.tieneFoto() ? 1 : 0) + (this.sesion.usuario()?.localidad ? 1 : 0));
 
   protected readonly ganancias = computed(() => {
-    const textos: Record<string, string> = { Donacion: 'por donación', Trueke: 'por trueke', Compra: 'por compra o venta' };
+    const nuevo = this.politica()?.puntosVentaMercanciaNueva ?? 1;
+    const textos: Record<string, string> = {
+      Donacion: 'por donación',
+      Trueke: 'por trueke',
+      Compra: `por compra o venta (${nuevo} si es producto nuevo)`,
+    };
     return (this.politica()?.ganancias ?? []).map((g) => ({ modo: g.modo ?? '', puntos: g.puntos ?? 0, texto: textos[g.modo ?? ''] ?? '' }));
   });
 
