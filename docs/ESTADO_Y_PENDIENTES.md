@@ -1055,6 +1055,19 @@ verificado; baja de un clic; 10 Eco-Puntos de regreso en el correo de los 60 dí
 - Pruebas: `ReactivacionTests` (secuencia, tope, bono, consentimiento, baja), `ReactivacionUnitariasTests`, la consulta y las
   migraciones en `PostgreSqlTests`.
 
+## Hecho el 2026-12-02 — aviso «¿Quieres recibir novedades?» dentro de la app
+Para que más gente dé su consentimiento (Ley 1581) sin forzarlo: una franja bajo el encabezado, para cuentas viejas y nuevas.
+- **Cuándo sale:** a quien tiene el correo verificado, la mayoría de edad y lo legal al día, no tiene `AceptaNovedades` y no ha
+  respondido (`Usuario.NovedadesPendiente`, que viaja en `UsuarioDto.novedadesPendiente`). Es una pregunta libre: nada depende de
+  la respuesta. El texto menciona los recordatorios por inactividad, porque el consentimiento debe cubrir ese uso.
+- **Respuestas:** «Sí, quiero recibirlas» (guarda `AceptaNovedades` y `AceptaNovedadesUtc`, la prueba con su fecha), «No, gracias»
+  (no se vuelve a preguntar) y «Más tarde» (se aplaza 7 días en ese dispositivo, sin tocar la cuenta). Elegir la opción en
+  Cuenta → Avisos también cuenta como respuesta. `POST /usuarios/yo/novedades`.
+- **Datos:** columnas `AceptaNovedadesUtc` y `NovedadesRespondidaUtc` (migración `AvisoDeNovedades`). Quien ya había aceptado antes
+  queda con `AceptaNovedades` verdadero y sin fecha de prueba (no se inventa una).
+- **Límite:** solo la ve quien entra; quien ya dejó de usar la plataforma no la verá, así que no cubre a los inactivos.
+- Pruebas: `AvisoNovedadesTests` y `pedir-novedades.spec.ts`; la franja se carga con `@defer` para no engordar el paquete inicial.
+
 ## Revisión de un plan externo de producto (2026-10-29)
 Se revisó un paquete de documentos con bloques de producto (impacto, fundaciones, empresas, monetización, retención) y roles.
 - **Adoptado como documentación:** `docs/METODOLOGIA-IMPACTO.md` (versión 1.0.0, la vigente, y lo previsto para la 2.0.0),

@@ -2721,3 +2721,28 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202140833_AvisoDeNovedades') THEN
+    ALTER TABLE "Usuarios" ADD "AceptaNovedadesUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202140833_AvisoDeNovedades') THEN
+    ALTER TABLE "Usuarios" ADD "NovedadesRespondidaUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202140833_AvisoDeNovedades') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261202140833_AvisoDeNovedades', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+

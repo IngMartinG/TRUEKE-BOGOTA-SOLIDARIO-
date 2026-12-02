@@ -729,7 +729,14 @@ public sealed record UsuarioDto(Guid Id, string NombreCompleto, string Localidad
     bool MostrarNit = false, DateOnly? FechaNacimiento = null, bool NombreRealPendiente = false,
     string? PoliticaDatosVersion = null, string? TerminosVersion = null, bool MenorDetectado = false, bool RegistroOferente = false,
     bool LocalidadPendiente = false, string EstadoFoto = "SinRevisar", string? MotivoRechazoFoto = null, DateTime? PlazoCambioFotoUtc = null,
-    bool FotoValida = false, string? DescripcionNegocio = null, string? HorarioNegocio = null, bool NegocioVerificado = false);
+    bool FotoValida = false, string? DescripcionNegocio = null, string? HorarioNegocio = null, bool NegocioVerificado = false,
+    bool NovedadesPendiente = false);
+
+public sealed class ResponderNovedadesRequest
+{
+    /// <summary>true = quiero recibir novedades y recordatorios por correo; false = no, gracias (no se vuelve a preguntar).</summary>
+    public bool Acepta { get; init; }
+}
 
 public sealed record SesionDto(string Token, DateTime ExpiraUtc, UsuarioDto Usuario);
 

@@ -2048,6 +2048,9 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                     b.Property<bool>("AceptaNovedades")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("AceptaNovedadesUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("AvisosCorreoIntercambios")
                         .HasColumnType("boolean");
 
@@ -2269,6 +2272,9 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                     b.Property<string>("NombreFundacion")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
+
+                    b.Property<DateTime?>("NovedadesRespondidaUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("OferenteDireccionCifrada")
                         .HasMaxLength(800)

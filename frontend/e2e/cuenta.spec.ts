@@ -46,8 +46,12 @@ test('cuenta nueva: registro, correo de verificación, foto obligatoria y primer
     await page.getByRole('button', { name: 'Continuar' }).click();
 
     await page.getByLabel('Título').fill(titulo);
-    await page.getByRole('radio', { name: 'Hogar y muebles' }).check({ force: true });
-    await page.getByRole('radio', { name: 'Como nuevo' }).check({ force: true });
+    // Se pulsa la etiqueta visible (no el radio oculto con force): en el celular las franjas de arriba mueven el formulario y
+    // un clic forzado puede caer bajo la barra fija de abajo sin marcar la opción.
+    await page.locator('label').filter({ hasText: 'Hogar y muebles' }).click();
+    await page.locator('label').filter({ hasText: 'Como nuevo' }).click();
+    await expect(page.getByRole('radio', { name: 'Hogar y muebles' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Como nuevo' })).toBeChecked();
     await page.getByLabel('Descripción').fill('Mesa de madera, 50 cm de alto. Sin rayones.');
     await page.getByRole('button', { name: 'Continuar' }).click();
 
