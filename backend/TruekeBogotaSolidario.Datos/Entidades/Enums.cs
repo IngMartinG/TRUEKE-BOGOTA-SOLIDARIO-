@@ -85,6 +85,8 @@ public enum ConceptoEcoPuntos
     CalificacionRecibida = 12,
     /// <summary>Una denuncia propia que un moderador consideró procedente (tope mensual).</summary>
     DenunciaConfirmada = 13,
+    /// <summary>Una sola vez: volvió después de recibir el correo de reactivación que lo ofrece (no sube de nivel: no es participar).</summary>
+    BonoRegreso = 14,
 }
 
 /// <summary>Nivel de la persona según los Eco-Puntos ganados participando (ver PoliticaEcoPuntos.Niveles).</summary>

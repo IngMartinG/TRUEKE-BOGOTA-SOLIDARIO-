@@ -1029,6 +1029,32 @@ publicado por unidad y solo el vendedor lo cambia en una venta concreta, con la 
   vuelve a costar $20.000 (o 200 puntos). Así un vendedor puede superar el tope de 20 unidades sin cobros.
 - **Pendiente del dueño:** que el abogado revise el tope de 20 unidades y los términos de 2026-12-01.
 
+## Hecho el 2026-12-02 — correos «te extrañamos» para quien dejó de entrar
+Decisiones del dueño: secuencia corta y con tope (no un aviso semanal eterno) que arranca a los 7 días; solo cuentas con el correo
+verificado; baja de un clic; 10 Eco-Puntos de regreso en el correo de los 60 días.
+- **Secuencia** (`PoliticaReactivacion`): correos a los 7, 30, 60 y 90 días sin entrar, con al menos 6 días entre uno y otro. Cada uno
+  es distinto y trae datos reales (lo nuevo en su localidad y coincidencias con «Lo que busco», el impacto de la comunidad, sus
+  Eco-Puntos). Después del cuarto no se escribe más hasta que la persona vuelva; al volver la cuenta se reinicia.
+- **Bono de regreso:** 10 Eco-Puntos (`PoliticaEcoPuntos.PuntosBonoRegreso`, concepto `BonoRegreso`, no sube de nivel), una sola vez
+  por cuenta y solo a quien recibió el correo de los 60 días (el único que lo promete) y vuelve a iniciar sesión.
+- **Datos:** `Usuario.UltimaActividadUtc` (login, Google y refresco de sesión, como mucho cada 6 h), `ReactivacionEnviados`,
+  `ReactivacionEnviadoUtc`, `AvisosReactivacion` (por defecto sí) y `BonoRegresoOtorgado`. Migración `ReactivacionDeInactivos`: rellena
+  el último ingreso con la sesión más reciente que quede y, si no hay, con la fecha de la migración (nadie recibe un «hace 100 días»
+  que no se pueda comprobar). También en `docs/migraciones/script-idempotente.sql`.
+- **Envío:** `ReactivacionService` lo llama el mantenimiento horario; marca antes de enviar (nunca se repite) y envía como mucho
+  `Reactivacion__MaximoPorEjecucion` (10) por hora para cuidar el límite diario de Brevo.
+- **Baja de un clic:** `POST /auth/baja-recordatorios?u=&t=` (anónimo, autorizado por el dueño el 2026-12-02; la firma HMAC del enlace
+  es la prueba, derivada de `Jwt:Key`, sin tabla y sin caducidad). Lo usan la página `/baja-correos` (pide un clic de confirmación para
+  que un previsualizador de enlaces no apague los avisos) y las cabeceras `List-Unsubscribe` / `List-Unsubscribe-Post` (si `Urls:Api`
+  es https). También se apaga y se enciende en Cuenta → Avisos («Recordatorios si dejas de entrar»).
+- **Apagado por defecto en producción:** se enciende con `Reactivacion__Habilitada=true`. Con `Reactivacion__SoloConNovedades=true`
+  (por defecto) solo llega a quien dio su consentimiento expreso en «Novedades y consejos» (Ley 1581). Ponerlo en `false` amplía el envío a
+  todas las cuentas verificadas: hacerlo solo cuando la política de datos ya informe este uso y las cuentas actuales hayan sido avisadas.
+- **Pendiente del dueño:** que el abogado revise cómo cubrir legalmente a las cuentas actuales (texto de la política de datos y aviso
+  previo con plazo para oponerse) antes de poner `SoloConNovedades=false`.
+- Pruebas: `ReactivacionTests` (secuencia, tope, bono, consentimiento, baja), `ReactivacionUnitariasTests`, la consulta y las
+  migraciones en `PostgreSqlTests`.
+
 ## Revisión de un plan externo de producto (2026-10-29)
 Se revisó un paquete de documentos con bloques de producto (impacto, fundaciones, empresas, monetización, retención) y roles.
 - **Adoptado como documentación:** `docs/METODOLOGIA-IMPACTO.md` (versión 1.0.0, la vigente, y lo previsto para la 2.0.0),

@@ -290,6 +290,23 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
     }
 
     [SkippableFact]
+    public async Task La_consulta_de_reactivacion_se_traduce_a_SQL_y_respeta_los_tramos_y_el_consentimiento()
+    {
+        Skip.IfNot(_sql.Disponible, _sql.MotivoNoDisponible);
+        await using var f = new FabricaApiPostgreSql(_sql.NuevaBase());
+        var c = await Api.RegistrarAsync(f, "sqlreactiva");
+        var id = (await c.GetFromJsonAsync<JsonElement>("/api/v1/usuarios/yo")).GetProperty("id").GetGuid();
+
+        using var scope = f.Services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IUsuarioRepository>();
+        var ahora = DateTime.UtcNow;
+        Assert.DoesNotContain(await repo.ListarParaReactivacionAsync(ahora, false, 50), u => u.Id == id);                  // recién registrada
+        Assert.DoesNotContain(await repo.ListarParaReactivacionAsync(ahora.AddDays(6), false, 50), u => u.Id == id);       // aún no cumple 7 días
+        Assert.Contains(await repo.ListarParaReactivacionAsync(ahora.AddDays(8), false, 50), u => u.Id == id);             // primer correo
+        Assert.DoesNotContain(await repo.ListarParaReactivacionAsync(ahora.AddDays(8), true, 50), u => u.Id == id);        // sin consentimiento de novedades
+    }
+
+    [SkippableFact]
     public async Task La_migracion_del_aviso_avisa_una_vez_a_quien_tiene_ventas_sin_trueke()
     {
         Skip.IfNot(_sql.Disponible, _sql.MotivoNoDisponible);
@@ -345,6 +362,11 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
         ALTER TABLE "Usuarios" ADD "ResumenSemanal" boolean NOT NULL DEFAULT FALSE;
         ALTER TABLE "Usuarios" ADD "ResumenSemanalEnviadoUtc" timestamp with time zone;
         ALTER TABLE "Usuarios" ADD "FotoPublicaUrl" character varying(500);
+        ALTER TABLE "Usuarios" ADD "AvisosReactivacion" boolean NOT NULL DEFAULT TRUE;
+        ALTER TABLE "Usuarios" ADD "BonoRegresoOtorgado" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE "Usuarios" ADD "ReactivacionEnviadoUtc" timestamp with time zone;
+        ALTER TABLE "Usuarios" ADD "ReactivacionEnviados" integer NOT NULL DEFAULT 0;
+        ALTER TABLE "Usuarios" ADD "UltimaActividadUtc" timestamp with time zone;
         ALTER TABLE "Publicaciones" ADD "DisponibilidadPedidaUtc" timestamp with time zone;
         ALTER TABLE "Publicaciones" ADD "DisponibilidadConfirmadaUtc" timestamp with time zone;
         ALTER TABLE "Publicaciones" ADD "EstadoModeracion" character varying(20) NOT NULL DEFAULT 'Aprobada';
@@ -364,7 +386,8 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
     private const string QuitarColumnasPosteriores = """
         ALTER TABLE "Usuarios" DROP COLUMN "EstadoFoto", DROP COLUMN "FotoRevisadaUtc", DROP COLUMN "MotivoRechazoFoto",
             DROP COLUMN "PlazoCambioFotoUtc", DROP COLUMN "DescripcionNegocio", DROP COLUMN "HorarioNegocio",
-            DROP COLUMN "NitVerificadoUtc", DROP COLUMN "NitRechazadoUtc", DROP COLUMN "ResumenSemanal", DROP COLUMN "ResumenSemanalEnviadoUtc", DROP COLUMN "FotoPublicaUrl";
+            DROP COLUMN "NitVerificadoUtc", DROP COLUMN "NitRechazadoUtc", DROP COLUMN "ResumenSemanal", DROP COLUMN "ResumenSemanalEnviadoUtc", DROP COLUMN "FotoPublicaUrl",
+            DROP COLUMN "AvisosReactivacion", DROP COLUMN "BonoRegresoOtorgado", DROP COLUMN "ReactivacionEnviadoUtc", DROP COLUMN "ReactivacionEnviados", DROP COLUMN "UltimaActividadUtc";
         ALTER TABLE "Publicaciones" DROP COLUMN "EstadoModeracion", DROP COLUMN "PuntajeRiesgo", DROP COLUMN "MotivosRiesgo",
             DROP COLUMN "MotivoRechazo", DROP COLUMN "EnRevisionDesdeUtc", DROP COLUMN "PesoEstimadoKg", DROP COLUMN "Material",
             DROP COLUMN "NecesidadFundacionId", DROP COLUMN "CampanaId", DROP COLUMN "DisponibilidadPedidaUtc",
@@ -388,6 +411,11 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
                 ALTER TABLE "Publicaciones" ADD "UnidadesDisponibles" integer;
                 ALTER TABLE "Publicaciones" ADD "UnidadesApartadas" integer NOT NULL DEFAULT 0;
                 ALTER TABLE "Publicaciones" ADD "UnidadesVendidas" integer NOT NULL DEFAULT 0;
+                ALTER TABLE "Usuarios" ADD "AvisosReactivacion" boolean NOT NULL DEFAULT TRUE;
+                ALTER TABLE "Usuarios" ADD "BonoRegresoOtorgado" boolean NOT NULL DEFAULT FALSE;
+                ALTER TABLE "Usuarios" ADD "ReactivacionEnviadoUtc" timestamp with time zone;
+                ALTER TABLE "Usuarios" ADD "ReactivacionEnviados" integer NOT NULL DEFAULT 0;
+                ALTER TABLE "Usuarios" ADD "UltimaActividadUtc" timestamp with time zone;
                 """);
             var ropa = await db.Categorias.FirstAsync(c => c.Id == 1);
             Datos.Entidades.Publicacion Pub(string titulo)
@@ -403,6 +431,8 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
             await db.Database.ExecuteSqlRawAsync("""UPDATE "Publicaciones" SET "Condicion" = 'Usado' WHERE "Id" <> {0}""", mediasNuevas);
             await db.Database.ExecuteSqlRawAsync("""
                 ALTER TABLE "Publicaciones" DROP COLUMN "UnidadesDisponibles", DROP COLUMN "UnidadesApartadas", DROP COLUMN "UnidadesVendidas";
+                ALTER TABLE "Usuarios" DROP COLUMN "AvisosReactivacion", DROP COLUMN "BonoRegresoOtorgado", DROP COLUMN "ReactivacionEnviadoUtc",
+                    DROP COLUMN "ReactivacionEnviados", DROP COLUMN "UltimaActividadUtc";
                 """);
         }
 
@@ -459,6 +489,11 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
                 ALTER TABLE "Usuarios" ADD "ResumenSemanal" boolean NOT NULL DEFAULT FALSE;
                 ALTER TABLE "Usuarios" ADD "ResumenSemanalEnviadoUtc" timestamp with time zone;
                 ALTER TABLE "Usuarios" ADD "FotoPublicaUrl" character varying(500);
+                ALTER TABLE "Usuarios" ADD "AvisosReactivacion" boolean NOT NULL DEFAULT TRUE;
+                ALTER TABLE "Usuarios" ADD "BonoRegresoOtorgado" boolean NOT NULL DEFAULT FALSE;
+                ALTER TABLE "Usuarios" ADD "ReactivacionEnviadoUtc" timestamp with time zone;
+                ALTER TABLE "Usuarios" ADD "ReactivacionEnviados" integer NOT NULL DEFAULT 0;
+                ALTER TABLE "Usuarios" ADD "UltimaActividadUtc" timestamp with time zone;
                 """);
             var ropa = await db.Categorias.FirstAsync(c => c.Id == 1);
             var ahora = DateTime.UtcNow;
@@ -493,7 +528,9 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
                 ALTER TABLE "Solicitudes" DROP COLUMN "ComplementoCop", DROP COLUMN "ComplementoLoPagaSolicitante", DROP COLUMN "Cantidad",
                     DROP COLUMN "AjusteCantidad", DROP COLUMN "AjustePrecioCop", DROP COLUMN "AjustePropuestoPorDuenio", DROP COLUMN "Ajustes";
                 ALTER TABLE "Usuarios" DROP COLUMN "DescripcionNegocio", DROP COLUMN "HorarioNegocio", DROP COLUMN "NitVerificadoUtc",
-                    DROP COLUMN "NitRechazadoUtc", DROP COLUMN "ResumenSemanal", DROP COLUMN "ResumenSemanalEnviadoUtc", DROP COLUMN "FotoPublicaUrl";
+                    DROP COLUMN "NitRechazadoUtc", DROP COLUMN "ResumenSemanal", DROP COLUMN "ResumenSemanalEnviadoUtc", DROP COLUMN "FotoPublicaUrl",
+                    DROP COLUMN "AvisosReactivacion", DROP COLUMN "BonoRegresoOtorgado", DROP COLUMN "ReactivacionEnviadoUtc",
+                    DROP COLUMN "ReactivacionEnviados", DROP COLUMN "UltimaActividadUtc";
                 """);
         }
 

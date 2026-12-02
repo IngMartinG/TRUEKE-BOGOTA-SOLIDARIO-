@@ -91,6 +91,7 @@ Después de esto, **cada merge a `main` se despliega solo** cuando pasan los che
 | Wompi (sandbox) | [comercios.wompi.co](https://comercios.wompi.co) → *Desarrolladores* → llaves de **prueba** (`pub_test_…`, `prv_test_…`, integridad, eventos) | `Pagos__Wompi__*` · URL de eventos: `https://<api>/api/v1/pagos/wompi/eventos` |
 | Aportes voluntarios (opcional) | Con tarjeta: link de pago de Wompi (https). Desde Nequi o cualquier banco, sin comisión: llave Bre-B (mejor la alfanumérica, @…, para no publicar un celular o una cédula). Con cualquiera de las dos aparece "Apoya". No da Eco-Puntos y no es deducible de impuestos | `Donaciones__Url`, `Donaciones__LlaveBreB` |
 | Asistente con IA (opcional) | Ver §5.2 | `Asistente__Proveedor=Groq`, `Asistente__Groq__ClaveApi` |
+| Correos «te extrañamos» (opcional, apagado por defecto) | Se enciende solo cuando el dueño lo decide. Con `SoloConNovedades=true` solo llega a quien activó «Novedades y consejos». Para las cabeceras de baja de un clic, `Urls__Api` debe ser la URL https de la API | `Reactivacion__Habilitada=true`, `Reactivacion__SoloConNovedades`, `Reactivacion__MaximoPorEjecucion` |
 | Google (opcional) | Ver `backend/README.md` §7.1; origen autorizado `https://ingmarting.github.io` | `Google__ClientId` |
 
 Más detalle de cada llave: [`backend/README.md` §7.1](../backend/README.md).

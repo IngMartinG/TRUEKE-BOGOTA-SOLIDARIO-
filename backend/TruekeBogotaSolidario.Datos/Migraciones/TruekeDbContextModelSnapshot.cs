@@ -2057,6 +2057,11 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                     b.Property<bool>("AvisosCorreoPlanes")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("AvisosReactivacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime?>("BloqueadoHasta")
                         .HasColumnType("timestamp with time zone");
 
@@ -2067,6 +2072,9 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                         .HasColumnType("boolean");
 
                     b.Property<bool>("BonoPrimeraPublicacionOtorgado")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("BonoRegresoOtorgado")
                         .HasColumnType("boolean");
 
                     b.Property<int>("CalificacionesSuma")
@@ -2309,6 +2317,12 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
                     b.Property<int>("PuntosParticipacion")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("ReactivacionEnviadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ReactivacionEnviados")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("RecompensaInvitacionUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2364,6 +2378,9 @@ namespace TruekeBogotaSolidario.Datos.Migraciones
 
                     b.Property<int>("TotalTruekesCompletados")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UltimaActividadUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("UltimoPasoDosFactores")
                         .HasColumnType("bigint");

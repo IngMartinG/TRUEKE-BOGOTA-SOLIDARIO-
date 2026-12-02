@@ -117,7 +117,7 @@ export default class Avisos {
   protected readonly push = inject(NotificacionesPushService);
   protected readonly ios = esIos();
   private readonly recurso = rxResource({ stream: () => this.api.preferenciasAvisos() });
-  protected readonly valores = signal<Required<PreferenciasAvisosDto>>({ intercambios: true, mensajes: true, planes: true, novedades: false, resumenSemanal: false });
+  protected readonly valores = signal<Required<PreferenciasAvisosDto>>({ intercambios: true, mensajes: true, planes: true, novedades: false, resumenSemanal: false, recordatorios: true });
   protected readonly cargado = signal(false);
   protected readonly guardando = signal(false);
 
@@ -127,6 +127,7 @@ export default class Avisos {
     { clave: 'planes', titulo: 'Recordatorios de tu plan', descripcion: 'Tres días antes de que venza tu plan Premium o Negocio.', icono: 'corona' },
     { clave: 'novedades', titulo: 'Novedades y consejos', descripcion: 'Mejoras de la plataforma e ideas para darle una segunda vida a tus cosas. Solo con tu autorización.', icono: 'hoja' },
     { clave: 'resumenSemanal', titulo: 'Resumen semanal', descripcion: 'Un correo a la semana con lo nuevo en tu localidad y lo que coincide con «Lo que busco». Solo si hay novedades.', icono: 'calendario' },
+    { clave: 'recordatorios', titulo: 'Recordatorios si dejas de entrar', descripcion: 'Hasta cuatro correos amables (a los 7, 30, 60 y 90 días sin entrar) con lo nuevo en tu comunidad. Después no te escribimos más hasta que vuelvas.', icono: 'reloj' },
   ];
 
   constructor() {
@@ -134,7 +135,7 @@ export default class Avisos {
       const v = this.recurso.value();
       untracked(() => {
         if (!v) return;
-        this.valores.set({ intercambios: !!v.intercambios, mensajes: !!v.mensajes, planes: !!v.planes, novedades: !!v.novedades, resumenSemanal: !!v.resumenSemanal });
+        this.valores.set({ intercambios: !!v.intercambios, mensajes: !!v.mensajes, planes: !!v.planes, novedades: !!v.novedades, resumenSemanal: !!v.resumenSemanal, recordatorios: v.recordatorios ?? true });
         this.cargado.set(true);
       });
     });

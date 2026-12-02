@@ -1138,7 +1138,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261017230439_Inicial') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261017230439_Inicial', '10.0.13');
+    VALUES ('20261017230439_Inicial', '10.0.15');
     END IF;
 END $EF$;
 COMMIT;
@@ -1172,7 +1172,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261017231326_CerrarDataApiSupabase') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261017231326_CerrarDataApiSupabase', '10.0.13');
+    VALUES ('20261017231326_CerrarDataApiSupabase', '10.0.15');
     END IF;
 END $EF$;
 COMMIT;
@@ -1190,7 +1190,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261018081031_FechaNacimiento') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261018081031_FechaNacimiento', '10.0.13');
+    VALUES ('20261018081031_FechaNacimiento', '10.0.15');
     END IF;
 END $EF$;
 COMMIT;
@@ -1215,7 +1215,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261018094121_AceptacionTerminos') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261018094121_AceptacionTerminos', '10.0.13');
+    VALUES ('20261018094121_AceptacionTerminos', '10.0.15');
     END IF;
 END $EF$;
 COMMIT;
@@ -1254,7 +1254,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261018100428_PqrsPublica') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261018100428_PqrsPublica', '10.0.13');
+    VALUES ('20261018100428_PqrsPublica', '10.0.15');
     END IF;
 END $EF$;
 COMMIT;
@@ -1272,7 +1272,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261018172611_MenorDetectado') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261018172611_MenorDetectado', '10.0.13');
+    VALUES ('20261018172611_MenorDetectado', '10.0.15');
     END IF;
 END $EF$;
 COMMIT;
@@ -1332,7 +1332,1391 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261018175139_RegistroOferentes') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261018175139_RegistroOferentes', '10.0.13');
+    VALUES ('20261018175139_RegistroOferentes', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020064123_NivelesEcoPuntos') THEN
+    ALTER TABLE "Usuarios" ADD "PuntosParticipacion" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020064123_NivelesEcoPuntos') THEN
+    UPDATE "Usuarios" u
+    SET "PuntosParticipacion" = m.total
+    FROM (
+        SELECT "UsuarioId", SUM("Puntos") AS total
+        FROM "MovimientosEcoPuntos"
+        WHERE "Puntos" > 0 AND "Concepto" IN ('SaldoInicial', 'Bienvenida', 'Intercambio', 'Invitacion')
+        GROUP BY "UsuarioId"
+    ) m
+    WHERE u."Id" = m."UsuarioId" AND NOT u."EstaEliminado";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020064123_NivelesEcoPuntos') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261020064123_NivelesEcoPuntos', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020071928_MasFormasDeGanarEcoPuntos') THEN
+    ALTER TABLE "Usuarios" ADD "BonoPerfilCompletoOtorgado" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020071928_MasFormasDeGanarEcoPuntos') THEN
+    ALTER TABLE "Usuarios" ADD "BonoPrimeraPublicacionOtorgado" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020071928_MasFormasDeGanarEcoPuntos') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261020071928_MasFormasDeGanarEcoPuntos', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020081903_FotosEnChat') THEN
+    ALTER TABLE "Mensajes" ADD "FotoUrl" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020081903_FotosEnChat') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261020081903_FotosEnChat', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024064200_RecordatorioEntrega') THEN
+    ALTER TABLE "Solicitudes" ADD "RecordatorioCierreUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024064200_RecordatorioEntrega') THEN
+    ALTER TABLE "Solicitudes" ADD "RecordatorioEntregaUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024064200_RecordatorioEntrega') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261024064200_RecordatorioEntrega', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    CREATE TABLE "SolicitudObjetos" (
+        "SolicitudId" uuid NOT NULL,
+        "PublicacionId" uuid NOT NULL,
+        "Orden" integer NOT NULL,
+        CONSTRAINT "PK_SolicitudObjetos" PRIMARY KEY ("SolicitudId", "PublicacionId"),
+        CONSTRAINT "FK_SolicitudObjetos_Publicaciones_PublicacionId" FOREIGN KEY ("PublicacionId") REFERENCES "Publicaciones" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_SolicitudObjetos_Solicitudes_SolicitudId" FOREIGN KEY ("SolicitudId") REFERENCES "Solicitudes" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    CREATE INDEX "IX_SolicitudObjetos_PublicacionId" ON "SolicitudObjetos" ("PublicacionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    ALTER TABLE "SolicitudObjetos" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    INSERT INTO "SolicitudObjetos" ("SolicitudId", "PublicacionId", "Orden")
+    SELECT "Id", "PublicacionOfrecidaId", 0 FROM "Solicitudes" WHERE "PublicacionOfrecidaId" IS NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    ALTER TABLE "Solicitudes" DROP CONSTRAINT "FK_Solicitudes_Publicaciones_PublicacionOfrecidaId";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    DROP INDEX "IX_Solicitudes_PublicacionOfrecidaId_Estado";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    ALTER TABLE "Solicitudes" DROP COLUMN "PublicacionOfrecidaId";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    ALTER TABLE "Solicitudes" ADD "Contraofertas" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    ALTER TABLE "Solicitudes" ADD "PrecioPropuestoCop" numeric(18,2);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    ALTER TABLE "Solicitudes" ADD "TurnoDuenio" boolean NOT NULL DEFAULT TRUE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024065026_Contraofertas') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261024065026_Contraofertas', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    ALTER TABLE "Usuarios" ADD "NombreFundacion" character varying(150);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    CREATE TABLE "Fundaciones" (
+        "Id" uuid NOT NULL,
+        "UsuarioId" uuid NOT NULL,
+        "RazonSocial" character varying(150) NOT NULL,
+        "Nit" character varying(20) NOT NULL,
+        "MostrarNit" boolean NOT NULL,
+        "Descripcion" character varying(600) NOT NULL,
+        "Estado" character varying(20) NOT NULL,
+        "CertificadoUrl" character varying(500),
+        "MotivoDecision" character varying(300),
+        "FechaSolicitudUtc" timestamp with time zone NOT NULL,
+        "FechaDecisionUtc" timestamp with time zone,
+        CONSTRAINT "PK_Fundaciones" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Fundaciones_Usuarios_UsuarioId" FOREIGN KEY ("UsuarioId") REFERENCES "Usuarios" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    CREATE TABLE "NecesidadesFundacion" (
+        "Id" uuid NOT NULL,
+        "FundacionId" uuid NOT NULL,
+        "Texto" character varying(100) NOT NULL,
+        "CategoriaId" integer,
+        "Cantidad" integer,
+        "Urgente" boolean NOT NULL,
+        "FechaUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_NecesidadesFundacion" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_NecesidadesFundacion_Categorias_CategoriaId" FOREIGN KEY ("CategoriaId") REFERENCES "Categorias" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_NecesidadesFundacion_Fundaciones_FundacionId" FOREIGN KEY ("FundacionId") REFERENCES "Fundaciones" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    CREATE INDEX "IX_Fundaciones_Estado" ON "Fundaciones" ("Estado");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    CREATE INDEX "IX_Fundaciones_Nit" ON "Fundaciones" ("Nit");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    CREATE UNIQUE INDEX "IX_Fundaciones_UsuarioId" ON "Fundaciones" ("UsuarioId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    CREATE INDEX "IX_NecesidadesFundacion_CategoriaId" ON "NecesidadesFundacion" ("CategoriaId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    CREATE INDEX "IX_NecesidadesFundacion_FundacionId" ON "NecesidadesFundacion" ("FundacionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    ALTER TABLE "Fundaciones" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    ALTER TABLE "NecesidadesFundacion" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024081722_FundacionesVerificadas') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261024081722_FundacionesVerificadas', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026024017_VentaAceptaTrueke') THEN
+    ALTER TABLE "Solicitudes" ADD "Modo" character varying(20) NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026024017_VentaAceptaTrueke') THEN
+    ALTER TABLE "Publicaciones" ADD "AceptaTrueke" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026024017_VentaAceptaTrueke') THEN
+    UPDATE "Solicitudes" s SET "Modo" = p."Modo" FROM "Publicaciones" p WHERE p."Id" = s."PublicacionId";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026024017_VentaAceptaTrueke') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261026024017_VentaAceptaTrueke', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026203922_AvisoVentaAceptaTrueke') THEN
+    INSERT INTO "Notificaciones" ("Id", "UsuarioId", "Tipo", "Mensaje", "RecursoId", "FechaUtc", "LeidaUtc")
+    SELECT gen_random_uuid(), u."Id", 'NovedadVentaTrueke',
+           'Novedad: tus ventas ahora también pueden recibir trueke. Edítalas y marca "También acepto trueke" si quieres que te ofrezcan objetos.',
+           NULL, now(), NULL
+    FROM "Usuarios" u
+    WHERE NOT u."EstaEliminado"
+      AND EXISTS (
+          SELECT 1 FROM "Publicaciones" p
+          WHERE p."PropietarioId" = u."Id" AND p."Modo" = 'Compra' AND NOT p."AceptaTrueke"
+            AND NOT p."EstaOculta" AND p."Estado" IN ('Disponible', 'EnNegociacion'));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026203922_AvisoVentaAceptaTrueke') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261026203922_AvisoVentaAceptaTrueke', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029180312_FotoPerfilReal') THEN
+    ALTER TABLE "Usuarios" ADD "EstadoFoto" character varying(20) NOT NULL DEFAULT 'SinRevisar';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029180312_FotoPerfilReal') THEN
+    ALTER TABLE "Usuarios" ADD "FotoRevisadaUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029180312_FotoPerfilReal') THEN
+    ALTER TABLE "Usuarios" ADD "MotivoRechazoFoto" character varying(300);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029180312_FotoPerfilReal') THEN
+    ALTER TABLE "Usuarios" ADD "PlazoCambioFotoUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029180312_FotoPerfilReal') THEN
+    CREATE INDEX "IX_Usuarios_EstadoFoto" ON "Usuarios" ("EstadoFoto");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029180312_FotoPerfilReal') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261029180312_FotoPerfilReal', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029200823_ModeracionPorRiesgo') THEN
+    ALTER TABLE "Publicaciones" ADD "EnRevisionDesdeUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029200823_ModeracionPorRiesgo') THEN
+    ALTER TABLE "Publicaciones" ADD "EstadoModeracion" character varying(20) NOT NULL DEFAULT 'Aprobada';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029200823_ModeracionPorRiesgo') THEN
+    ALTER TABLE "Publicaciones" ADD "MotivoRechazo" character varying(300);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029200823_ModeracionPorRiesgo') THEN
+    ALTER TABLE "Publicaciones" ADD "MotivosRiesgo" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029200823_ModeracionPorRiesgo') THEN
+    ALTER TABLE "Publicaciones" ADD "PuntajeRiesgo" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029200823_ModeracionPorRiesgo') THEN
+    CREATE INDEX "IX_Publicaciones_EstadoModeracion" ON "Publicaciones" ("EstadoModeracion");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029200823_ModeracionPorRiesgo') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261029200823_ModeracionPorRiesgo', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    ALTER TABLE "Publicaciones" ADD "Material" character varying(20);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    ALTER TABLE "Publicaciones" ADD "PesoEstimadoKg" numeric(8,2);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    CREATE TABLE "FactoresImpacto" (
+        "Material" character varying(20) NOT NULL,
+        "KgCo2PorKg" numeric(8,3) NOT NULL,
+        "Fuente" character varying(300) NOT NULL,
+        "Version" character varying(20) NOT NULL,
+        "ActualizadoUtc" timestamp with time zone NOT NULL,
+        "ActualizadoPorId" uuid,
+        CONSTRAINT "PK_FactoresImpacto" PRIMARY KEY ("Material")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    CREATE TABLE "RegistrosImpacto" (
+        "Id" uuid NOT NULL,
+        "TransaccionId" uuid NOT NULL,
+        "PublicacionId" uuid NOT NULL,
+        "CategoriaId" integer NOT NULL,
+        "Modo" character varying(20) NOT NULL,
+        "OferenteId" uuid NOT NULL,
+        "ReceptorId" uuid NOT NULL,
+        "Kg" numeric(10,2) NOT NULL,
+        "OrigenPeso" character varying(30) NOT NULL,
+        "Material" character varying(20) NOT NULL,
+        "FactorKgCo2PorKg" numeric(8,3) NOT NULL,
+        "KgCo2" numeric(12,2) NOT NULL,
+        "Version" character varying(20) NOT NULL,
+        "MunicipioCodigo" character varying(5) NOT NULL,
+        "Localidad" character varying(60) NOT NULL,
+        "FechaUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_RegistrosImpacto" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_RegistrosImpacto_Publicaciones_PublicacionId" FOREIGN KEY ("PublicacionId") REFERENCES "Publicaciones" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_RegistrosImpacto_Transacciones_TransaccionId" FOREIGN KEY ("TransaccionId") REFERENCES "Transacciones" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Electrodomestico', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 5.0, '2.0.0');
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Electronica', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 12.0, '2.0.0');
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Madera', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 1.2, '2.0.0');
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Metal', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 4.0, '2.0.0');
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Mixto', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 1.5, '2.0.0');
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Papel', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 0.9, '2.0.0');
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Plastico', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 3.0, '2.0.0');
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Textil', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 8.0, '2.0.0');
+    INSERT INTO "FactoresImpacto" ("Material", "ActualizadoPorId", "ActualizadoUtc", "Fuente", "KgCo2PorKg", "Version")
+    VALUES ('Vidrio', NULL, TIMESTAMPTZ '2026-10-29T00:00:00Z', 'Promedios conservadores de estudios de ciclo de vida (WRAP, EPA), recortados a la baja', 0.7, '2.0.0');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    CREATE INDEX "IX_RegistrosImpacto_FechaUtc" ON "RegistrosImpacto" ("FechaUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    CREATE INDEX "IX_RegistrosImpacto_MunicipioCodigo_Localidad" ON "RegistrosImpacto" ("MunicipioCodigo", "Localidad");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    CREATE INDEX "IX_RegistrosImpacto_OferenteId" ON "RegistrosImpacto" ("OferenteId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    CREATE INDEX "IX_RegistrosImpacto_PublicacionId" ON "RegistrosImpacto" ("PublicacionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    CREATE INDEX "IX_RegistrosImpacto_ReceptorId" ON "RegistrosImpacto" ("ReceptorId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    CREATE UNIQUE INDEX "IX_RegistrosImpacto_TransaccionId_PublicacionId" ON "RegistrosImpacto" ("TransaccionId", "PublicacionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    ALTER TABLE "FactoresImpacto" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    ALTER TABLE "RegistrosImpacto" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    WITH tipico(categoria, kg, material) AS (
+        VALUES (1, 0.5, 'Textil'), (2, 0.4, 'Papel'), (3, 6.0, 'Electrodomestico'), (4, 8.0, 'Mixto'),
+               (5, 1.0, 'Electronica'), (6, 0.8, 'Plastico'), (7, 1.0, 'Mixto')),
+    entregas AS (
+        SELECT t."Id" AS transaccion, t."PublicacionId" AS publicacion, t."OferenteId" AS de, t."ReceptorId" AS para,
+               t."Modo" AS modo, t."FechaUtc" AS fecha
+        FROM "Transacciones" t JOIN "Solicitudes" s ON s."Id" = t."SolicitudId"
+        WHERE s."ConfirmadaPorDuenioUtc" IS NOT NULL AND s."ConfirmadaPorSolicitanteUtc" IS NOT NULL
+        UNION ALL
+        SELECT t."Id", o."PublicacionId", t."ReceptorId", t."OferenteId", t."Modo", t."FechaUtc"
+        FROM "Transacciones" t JOIN "Solicitudes" s ON s."Id" = t."SolicitudId"
+        JOIN "SolicitudObjetos" o ON o."SolicitudId" = s."Id"
+        WHERE s."ConfirmadaPorDuenioUtc" IS NOT NULL AND s."ConfirmadaPorSolicitanteUtc" IS NOT NULL)
+    INSERT INTO "RegistrosImpacto" ("Id", "TransaccionId", "PublicacionId", "CategoriaId", "Modo", "OferenteId", "ReceptorId",
+        "Kg", "OrigenPeso", "Material", "FactorKgCo2PorKg", "KgCo2", "Version", "MunicipioCodigo", "Localidad", "FechaUtc")
+    SELECT gen_random_uuid(), e.transaccion, p."Id", p."CategoriaId", e.modo, e.de, e.para,
+           COALESCE(ti.kg, 1.0), 'EstimadoPorCategoria', f."Material", f."KgCo2PorKg",
+           round(COALESCE(ti.kg, 1.0) * f."KgCo2PorKg", 2), f."Version", p."MunicipioCodigo", p."Localidad", e.fecha
+    FROM entregas e
+    JOIN "Publicaciones" p ON p."Id" = e.publicacion
+    LEFT JOIN tipico ti ON ti.categoria = p."CategoriaId"
+    JOIN "FactoresImpacto" f ON f."Material" = COALESCE(ti.material, 'Mixto')
+    ON CONFLICT ("TransaccionId", "PublicacionId") DO NOTHING;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029204622_ImpactoPorPesoYMaterial') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261029204622_ImpactoPorPesoYMaterial', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029213300_FundacionesProgresoYRegimen') THEN
+    ALTER TABLE "Publicaciones" ADD "NecesidadFundacionId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029213300_FundacionesProgresoYRegimen') THEN
+    ALTER TABLE "NecesidadesFundacion" ADD "CubiertaUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029213300_FundacionesProgresoYRegimen') THEN
+    ALTER TABLE "NecesidadesFundacion" ADD "Recibidos" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029213300_FundacionesProgresoYRegimen') THEN
+    ALTER TABLE "Fundaciones" ADD "NotaRegimen" character varying(300);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029213300_FundacionesProgresoYRegimen') THEN
+    ALTER TABLE "Fundaciones" ADD "RegimenRevisadoUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029213300_FundacionesProgresoYRegimen') THEN
+    ALTER TABLE "Fundaciones" ADD "RegimenTributarioEspecial" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029213300_FundacionesProgresoYRegimen') THEN
+    CREATE INDEX "IX_Publicaciones_NecesidadFundacionId" ON "Publicaciones" ("NecesidadFundacionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029213300_FundacionesProgresoYRegimen') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261029213300_FundacionesProgresoYRegimen', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029235426_PlanNegocioVitrina') THEN
+    ALTER TABLE "Usuarios" ADD "DescripcionNegocio" character varying(600);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029235426_PlanNegocioVitrina') THEN
+    ALTER TABLE "Usuarios" ADD "HorarioNegocio" character varying(120);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029235426_PlanNegocioVitrina') THEN
+    ALTER TABLE "Usuarios" ADD "NitRechazadoUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029235426_PlanNegocioVitrina') THEN
+    ALTER TABLE "Usuarios" ADD "NitVerificadoUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029235426_PlanNegocioVitrina') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261029235426_PlanNegocioVitrina', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "RegistrosImpacto" ADD "CampanaId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "Publicaciones" ADD "CampanaId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE TABLE "Empresas" (
+        "Id" uuid NOT NULL,
+        "RazonSocial" character varying(150) NOT NULL,
+        "Nit" character varying(20) NOT NULL,
+        "Estado" character varying(20) NOT NULL,
+        "CertificadoUrl" character varying(500),
+        "MotivoDecision" character varying(300),
+        "SolicitadaPorId" uuid NOT NULL,
+        "FechaSolicitudUtc" timestamp with time zone NOT NULL,
+        "FechaDecisionUtc" timestamp with time zone,
+        CONSTRAINT "PK_Empresas" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE TABLE "EvidenciasEntrega" (
+        "Id" uuid NOT NULL,
+        "SolicitudId" uuid NOT NULL,
+        "UsuarioId" uuid NOT NULL,
+        "FotoUrl" character varying(500) NOT NULL,
+        "FechaUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_EvidenciasEntrega" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_EvidenciasEntrega_Solicitudes_SolicitudId" FOREIGN KEY ("SolicitudId") REFERENCES "Solicitudes" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_EvidenciasEntrega_Usuarios_UsuarioId" FOREIGN KEY ("UsuarioId") REFERENCES "Usuarios" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE TABLE "Campanas" (
+        "Id" uuid NOT NULL,
+        "EmpresaId" uuid NOT NULL,
+        "Nombre" character varying(100) NOT NULL,
+        "Inicio" date NOT NULL,
+        "Fin" date NOT NULL,
+        "CreadaPorId" uuid NOT NULL,
+        "CreadaUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_Campanas" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_Campanas_Empresas_EmpresaId" FOREIGN KEY ("EmpresaId") REFERENCES "Empresas" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE TABLE "MiembrosEmpresa" (
+        "Id" uuid NOT NULL,
+        "EmpresaId" uuid NOT NULL,
+        "UsuarioId" uuid,
+        "Rol" character varying(20) NOT NULL,
+        "CodigoHash" character varying(64),
+        "ExpiraUtc" timestamp with time zone,
+        "InvitadoPorId" uuid NOT NULL,
+        "FechaInvitacionUtc" timestamp with time zone NOT NULL,
+        "FechaIngresoUtc" timestamp with time zone,
+        CONSTRAINT "PK_MiembrosEmpresa" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_MiembrosEmpresa_Empresas_EmpresaId" FOREIGN KEY ("EmpresaId") REFERENCES "Empresas" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_MiembrosEmpresa_Usuarios_UsuarioId" FOREIGN KEY ("UsuarioId") REFERENCES "Usuarios" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE TABLE "InformesImpacto" (
+        "Id" uuid NOT NULL,
+        "EmpresaId" uuid NOT NULL,
+        "CampanaId" uuid,
+        "Desde" date NOT NULL,
+        "Hasta" date NOT NULL,
+        "EmitidoPorId" uuid NOT NULL,
+        "EmitidoUtc" timestamp with time zone NOT NULL,
+        "Versiones" character varying(200) NOT NULL,
+        "Contenido" text NOT NULL,
+        "Huella" character varying(64) NOT NULL,
+        CONSTRAINT "PK_InformesImpacto" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_InformesImpacto_Campanas_CampanaId" FOREIGN KEY ("CampanaId") REFERENCES "Campanas" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_InformesImpacto_Empresas_EmpresaId" FOREIGN KEY ("EmpresaId") REFERENCES "Empresas" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_RegistrosImpacto_CampanaId_FechaUtc" ON "RegistrosImpacto" ("CampanaId", "FechaUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_Publicaciones_CampanaId" ON "Publicaciones" ("CampanaId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_Campanas_EmpresaId" ON "Campanas" ("EmpresaId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_Empresas_Estado" ON "Empresas" ("Estado");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_Empresas_Nit" ON "Empresas" ("Nit");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE UNIQUE INDEX "IX_EvidenciasEntrega_SolicitudId_UsuarioId" ON "EvidenciasEntrega" ("SolicitudId", "UsuarioId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_EvidenciasEntrega_UsuarioId" ON "EvidenciasEntrega" ("UsuarioId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_InformesImpacto_CampanaId" ON "InformesImpacto" ("CampanaId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_InformesImpacto_EmpresaId_EmitidoUtc" ON "InformesImpacto" ("EmpresaId", "EmitidoUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE UNIQUE INDEX "IX_MiembrosEmpresa_CodigoHash" ON "MiembrosEmpresa" ("CodigoHash");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE INDEX "IX_MiembrosEmpresa_EmpresaId" ON "MiembrosEmpresa" ("EmpresaId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    CREATE UNIQUE INDEX "IX_MiembrosEmpresa_UsuarioId" ON "MiembrosEmpresa" ("UsuarioId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "Publicaciones" ADD CONSTRAINT "FK_Publicaciones_Campanas_CampanaId" FOREIGN KEY ("CampanaId") REFERENCES "Campanas" ("Id") ON DELETE RESTRICT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "RegistrosImpacto" ADD CONSTRAINT "FK_RegistrosImpacto_Campanas_CampanaId" FOREIGN KEY ("CampanaId") REFERENCES "Campanas" ("Id") ON DELETE RESTRICT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "Empresas" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "MiembrosEmpresa" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "Campanas" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "InformesImpacto" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    ALTER TABLE "EvidenciasEntrega" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030033707_EmpresasCampanasInformes') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261030033707_EmpresasCampanasInformes', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    ALTER TABLE "Usuarios" ADD "ResumenSemanal" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    ALTER TABLE "Usuarios" ADD "ResumenSemanalEnviadoUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    ALTER TABLE "Publicaciones" ADD "DisponibilidadConfirmadaUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    ALTER TABLE "Publicaciones" ADD "DisponibilidadPedidaUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    CREATE TABLE "MetasComunitarias" (
+        "Id" uuid NOT NULL,
+        "MunicipioCodigo" character varying(5) NOT NULL,
+        "Localidad" character varying(60) NOT NULL,
+        "MetaKg" numeric(10,0) NOT NULL,
+        "CreadaPorId" uuid NOT NULL,
+        "FechaUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_MetasComunitarias" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    CREATE INDEX "IX_Publicaciones_Estado_DisponibilidadPedidaUtc" ON "Publicaciones" ("Estado", "DisponibilidadPedidaUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    CREATE UNIQUE INDEX "IX_MetasComunitarias_MunicipioCodigo_Localidad" ON "MetasComunitarias" ("MunicipioCodigo", "Localidad");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    ALTER TABLE "MetasComunitarias" ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030052033_Retencion') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261030052033_Retencion', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102024759_FotoPublica') THEN
+    ALTER TABLE "Usuarios" ADD "FotoPublicaUrl" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102024759_FotoPublica') THEN
+    UPDATE "Usuarios" SET "FotoPublicaUrl" = "FotoUrl"
+    WHERE "FotoUrl" IS NOT NULL AND "EstadoFoto" IN ('Aprobada', 'SinRevisar');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102024759_FotoPublica') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261102024759_FotoPublica', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261106095511_MensajesMarcados') THEN
+    ALTER TABLE "Mensajes" ADD "MarcaRevisadaUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261106095511_MensajesMarcados') THEN
+    ALTER TABLE "Mensajes" ADD "MarcadoUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261106095511_MensajesMarcados') THEN
+    ALTER TABLE "Mensajes" ADD "MotivoRevision" character varying(200);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261106095511_MensajesMarcados') THEN
+    CREATE INDEX "IX_Mensajes_MarcadoUtc" ON "Mensajes" ("MarcadoUtc") WHERE "MarcadoUtc" IS NOT NULL AND "MarcaRevisadaUtc" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261106095511_MensajesMarcados') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261106095511_MensajesMarcados', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114212549_MercanciaNueva') THEN
+    ALTER TABLE "Publicaciones" ADD "EsMercanciaNueva" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114212549_MercanciaNueva') THEN
+    UPDATE "Publicaciones" p SET "EsMercanciaNueva" = TRUE
+    FROM "Usuarios" u
+    WHERE u."Id" = p."PropietarioId" AND p."Condicion" = 'Nuevo'
+      AND u."TipoCuenta" = 'Empresa' AND u."FechaVencimientoSuscripcion" > now();
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114212549_MercanciaNueva') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261114212549_MercanciaNueva', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114214756_ImpactoSinMercanciaNueva') THEN
+    ALTER TABLE "Transacciones" ADD "VentaMercanciaNueva" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114214756_ImpactoSinMercanciaNueva') THEN
+    UPDATE "FactoresImpacto" SET "Version" = '2.1.0' WHERE "Version" = '2.0.0';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114214756_ImpactoSinMercanciaNueva') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261114214756_ImpactoSinMercanciaNueva', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114221107_HigieneSoloNueva') THEN
+    INSERT INTO "Notificaciones" ("Id", "UsuarioId", "Tipo", "Mensaje", "RecursoId", "FechaUtc", "LeidaUtc")
+    SELECT gen_random_uuid(), p."PropietarioId", 'PublicacionEnRevision',
+           '"' || p."Titulo" || '" quedó en revisión: por higiene, la ropa interior, las medias y los trajes de baño solo se publican como nuevos. Un moderador la revisa antes de mostrarla.',
+           p."Id", now(), NULL
+    FROM "Publicaciones" p
+    WHERE p."Estado" = 'Disponible' AND NOT p."EstaOculta" AND p."EstadoModeracion" = 'Aprobada' AND p."Condicion" <> 'Nuevo'
+      AND p."TituloBusqueda" ~ ' (ropa interior|calzoncillos?|calzon(?:es)?|panty|pantys|panties|pantaletas?|brasier(?:es)?|sosten(?:es)?|boxers?|tangas?|lenceria|lingerie|medias|calcetin(?:es)?|calcetas?|trajes? de bano|vestidos? de bano|ropa de bano|bikinis?|banadores?) ';
+
+    UPDATE "Publicaciones" p
+    SET "EstadoModeracion" = 'Pendiente', "PuntajeRiesgo" = 100,
+        "MotivosRiesgo" = 'Artículo de higiene que debe ser nuevo', "MotivoRechazo" = NULL, "EnRevisionDesdeUtc" = now()
+    WHERE p."Estado" = 'Disponible' AND NOT p."EstaOculta" AND p."EstadoModeracion" = 'Aprobada' AND p."Condicion" <> 'Nuevo'
+      AND p."TituloBusqueda" ~ ' (ropa interior|calzoncillos?|calzon(?:es)?|panty|pantys|panties|pantaletas?|brasier(?:es)?|sosten(?:es)?|boxers?|tangas?|lenceria|lingerie|medias|calcetin(?:es)?|calcetas?|trajes? de bano|vestidos? de bano|ropa de bano|bikinis?|banadores?) ';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114221107_HigieneSoloNueva') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261114221107_HigieneSoloNueva', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261115021642_TruekeConComplemento') THEN
+    ALTER TABLE "Solicitudes" ADD "ComplementoCop" numeric(18,2);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261115021642_TruekeConComplemento') THEN
+    ALTER TABLE "Solicitudes" ADD "ComplementoLoPagaSolicitante" boolean;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261115021642_TruekeConComplemento') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261115021642_TruekeConComplemento', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261115025919_BusquedaGuardadaOrigen') THEN
+    ALTER TABLE "BusquedasGuardadas" ADD "EsMercanciaNueva" boolean;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261115025919_BusquedaGuardadaOrigen') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261115025919_BusquedaGuardadaOrigen', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201193518_PublicacionesConExistencias') THEN
+    ALTER TABLE "Transacciones" ADD "Cantidad" integer NOT NULL DEFAULT 1;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201193518_PublicacionesConExistencias') THEN
+    ALTER TABLE "Solicitudes" ADD "Cantidad" integer NOT NULL DEFAULT 1;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201193518_PublicacionesConExistencias') THEN
+    ALTER TABLE "Publicaciones" ADD "UnidadesApartadas" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201193518_PublicacionesConExistencias') THEN
+    ALTER TABLE "Publicaciones" ADD "UnidadesDisponibles" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201193518_PublicacionesConExistencias') THEN
+    ALTER TABLE "Publicaciones" ADD "UnidadesVendidas" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201193518_PublicacionesConExistencias') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261201193518_PublicacionesConExistencias', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201204614_AjusteDeVentaAceptada') THEN
+    ALTER TABLE "Solicitudes" ADD "AjusteCantidad" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201204614_AjusteDeVentaAceptada') THEN
+    ALTER TABLE "Solicitudes" ADD "AjustePrecioCop" numeric(18,2);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201204614_AjusteDeVentaAceptada') THEN
+    ALTER TABLE "Solicitudes" ADD "AjustePropuestoPorDuenio" boolean;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201204614_AjusteDeVentaAceptada') THEN
+    ALTER TABLE "Solicitudes" ADD "Ajustes" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201204614_AjusteDeVentaAceptada') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261201204614_AjusteDeVentaAceptada', '10.0.15');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202085624_ReactivacionDeInactivos') THEN
+    ALTER TABLE "Usuarios" ADD "AvisosReactivacion" boolean NOT NULL DEFAULT TRUE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202085624_ReactivacionDeInactivos') THEN
+    ALTER TABLE "Usuarios" ADD "BonoRegresoOtorgado" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202085624_ReactivacionDeInactivos') THEN
+    ALTER TABLE "Usuarios" ADD "ReactivacionEnviadoUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202085624_ReactivacionDeInactivos') THEN
+    ALTER TABLE "Usuarios" ADD "ReactivacionEnviados" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202085624_ReactivacionDeInactivos') THEN
+    ALTER TABLE "Usuarios" ADD "UltimaActividadUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202085624_ReactivacionDeInactivos') THEN
+    UPDATE "Usuarios" u
+    SET "UltimaActividadUtc" = COALESCE((SELECT MAX(s."CreadoUtc") FROM "SesionesRefresh" s WHERE s."UsuarioId" = u."Id"), NOW());
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261202085624_ReactivacionDeInactivos') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261202085624_ReactivacionDeInactivos', '10.0.15');
     END IF;
 END $EF$;
 COMMIT;

@@ -117,6 +117,7 @@ const paginas: Routes = [
   { path: 'olvide-clave', title: 'Recuperar contraseña', loadComponent: () => import('./features/auth/olvide-clave') },
   { path: 'restablecer-clave', title: 'Nueva contraseña', loadComponent: () => import('./features/auth/restablecer-clave') },
   { path: 'verificar-correo', title: 'Verificar correo', loadComponent: () => import('./features/auth/verificar-correo') },
+  { path: 'baja-correos', title: 'Dejar de recibir recordatorios', loadComponent: () => import('./features/auth/baja-correos') },
   {
     path: 'completar-perfil',
     title: 'Completa tu perfil',

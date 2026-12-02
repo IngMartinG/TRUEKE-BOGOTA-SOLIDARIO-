@@ -56,6 +56,7 @@ public class TruekeDbContext : DbContext
             e.Property(x => x.Localidad).HasMaxLength(60).IsRequired();
             e.Property(x => x.Correo).HasMaxLength(160).IsRequired();
             e.Property(x => x.ClaveHash).HasMaxLength(256).IsRequired(); // "" = sin contraseña (Google o eliminada)
+            e.Property(x => x.AvisosReactivacion).HasDefaultValue(true); // las cuentas que ya existían también los reciben (con baja de un clic)
             e.Property(x => x.Reputacion).HasPrecision(3, 2);
             e.Property(x => x.Rol).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.TipoCuenta).HasConversion<string>().HasMaxLength(20);

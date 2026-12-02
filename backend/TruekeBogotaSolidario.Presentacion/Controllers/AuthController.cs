@@ -15,7 +15,11 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;
     private readonly ICuentaService _cuenta;
-    public AuthController(IAuthService auth, ICuentaService cuenta) { _auth = auth; _cuenta = cuenta; }
+    private readonly IReactivacionService _reactivacion;
+    public AuthController(IAuthService auth, ICuentaService cuenta, IReactivacionService reactivacion)
+    {
+        _auth = auth; _cuenta = cuenta; _reactivacion = reactivacion;
+    }
 
     /// <summary>Devuelve la sesión (token de acceso corto) y deja el token de refresco en una cookie HttpOnly.</summary>
     private SesionDto Iniciar(ResultadoAutenticacion r)
@@ -72,6 +76,17 @@ public sealed class AuthController : ControllerBase
     {
         await _cuenta.ReenviarVerificacionAsync(User.IdActual());
         return Accepted();
+    }
+
+    /// <summary>
+    /// Baja con un clic de los recordatorios "te extrañamos" (sin sesión: la firma del enlace es la prueba). Es el POST de un clic
+    /// que piden Gmail y Yahoo (List-Unsubscribe-Post) y el que usa la página del front. Idempotente; 204 exista o no la cuenta.
+    /// </summary>
+    [HttpPost("baja-recordatorios"), AllowAnonymous, EnableRateLimiting(Politicas.LimiteAuth)]
+    public async Task<IActionResult> BajaRecordatorios([FromQuery(Name = "u")] Guid usuarioId, [FromQuery(Name = "t")] string? firma)
+    {
+        await _reactivacion.DarDeBajaAsync(usuarioId, firma);
+        return NoContent();
     }
 
     /// <summary>Siempre 202, exista o no la cuenta (no permite averiguar qué correos están registrados).</summary>

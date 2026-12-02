@@ -2510,6 +2510,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/baja-recordatorios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    u?: string;
+                    t?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/olvide-clave": {
         parameters: {
             query?: never;
@@ -7820,6 +7856,7 @@ export interface components {
             planes?: boolean;
             novedades?: boolean;
             resumenSemanal?: boolean;
+            recordatorios?: boolean;
         };
         AjusteRequest: {
             /** Format: int32 */
@@ -9513,6 +9550,7 @@ export interface components {
             planes?: boolean;
             novedades?: boolean;
             resumenSemanal?: boolean;
+            recordatorios?: boolean;
         };
         PreguntaAsistenteRequest: {
             pregunta: string;

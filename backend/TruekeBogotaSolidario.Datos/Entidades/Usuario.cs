@@ -161,13 +161,59 @@ public class Usuario
     public bool ResumenSemanal { get; private set; }
     public DateTime? ResumenSemanalEnviadoUtc { get; private set; }
 
-    public void ActualizarPreferenciasAvisos(bool intercambios, bool mensajes, bool planes, bool novedades, bool resumenSemanal)
+    /// <summary>"Te extrañamos": recordatorios si la persona deja de entrar (ver <see cref="PoliticaReactivacion"/>). Se apaga con un clic desde el propio correo.</summary>
+    public bool AvisosReactivacion { get; private set; } = true;
+    /// <summary>Último ingreso o refresco de sesión (se actualiza como mucho cada pocas horas). null = anterior a este registro: cuenta desde <see cref="FechaRegistro"/>.</summary>
+    public DateTime? UltimaActividadUtc { get; private set; }
+    /// <summary>Cuántos correos de reactivación recibió desde su último ingreso (0 al volver).</summary>
+    public int ReactivacionEnviados { get; private set; }
+    public DateTime? ReactivacionEnviadoUtc { get; private set; }
+    /// <summary>El bono de regreso se da una sola vez por cuenta.</summary>
+    public bool BonoRegresoOtorgado { get; private set; }
+
+    public void ActualizarPreferenciasAvisos(bool intercambios, bool mensajes, bool planes, bool novedades, bool resumenSemanal, bool recordatorios = true)
     {
         AvisosCorreoIntercambios = intercambios;
         AvisosCorreoMensajes = mensajes;
         AvisosCorreoPlanes = planes;
         AceptaNovedades = novedades;
         ResumenSemanal = resumenSemanal;
+        AvisosReactivacion = recordatorios;
+    }
+
+    public void DarDeBajaRecordatorios() => AvisosReactivacion = false;
+
+    /// <summary>Desde cuándo cuenta la inactividad: el último ingreso o, si nunca se registró, el día en que se creó la cuenta.</summary>
+    public DateTime InactivaDesdeUtc => UltimaActividadUtc ?? FechaRegistro;
+
+    /// <summary>Se marca antes de enviar: si algo falla después, el correo no se repite.</summary>
+    public void MarcarReactivacionEnviada(DateTime ahoraUtc)
+    {
+        ReactivacionEnviados++;
+        ReactivacionEnviadoUtc = ahoraUtc;
+    }
+
+    /// <summary>
+    /// La persona entró o su sesión se renovó. Reinicia la secuencia de correos y, si ya recibió el que ofrece el bono de regreso,
+    /// lo acredita una sola vez. Devuelve true si acreditó el bono ahora.
+    /// </summary>
+    public bool RegistrarActividad(DateTime ahoraUtc)
+    {
+        var bono = false;
+        if (ReactivacionEnviados >= PoliticaReactivacion.CorreosConBono && !BonoRegresoOtorgado && !EstaEliminado)
+        {
+            BonoRegresoOtorgado = true;
+            AcreditarEcoPuntos(PoliticaEcoPuntos.PuntosBonoRegreso, ConceptoEcoPuntos.BonoRegreso, null, "Te dimos la bienvenida de vuelta");
+            bono = true;
+        }
+        if (ReactivacionEnviados > 0 || ReactivacionEnviadoUtc is not null)
+        {
+            ReactivacionEnviados = 0;
+            ReactivacionEnviadoUtc = null;
+        }
+        if (UltimaActividadUtc is null || ahoraUtc - UltimaActividadUtc >= TimeSpan.FromHours(PoliticaReactivacion.HorasEntreActualizacionesDeActividad))
+            UltimaActividadUtc = ahoraUtc;
+        return bono;
     }
 
     /// <summary>Se marca aunque no haya nada que contar: así se revisa una sola vez por semana.</summary>

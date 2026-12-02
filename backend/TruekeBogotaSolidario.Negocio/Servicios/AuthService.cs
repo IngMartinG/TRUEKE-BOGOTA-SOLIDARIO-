@@ -131,10 +131,16 @@ public sealed class AuthService : IAuthService
         ExigirNoSuspendido(usuario, ahora); // tras validar la clave: a un tercero no se le revela nada
         var conDosFactores = await ExigirSegundoFactorAsync(usuario, r.CodigoDosFactores, ahora);
         usuario.RegistrarLoginExitoso();
+        var bonoRegreso = usuario.RegistrarActividad(ahora);
         var sesion = _emisor.Emitir(usuario, conDosFactores: conDosFactores);
         await _uow.GuardarCambiosAsync();
+        if (bonoRegreso) await AvisarBonoRegresoAsync(usuario.Id);
         return sesion;
     }
+
+    private Task AvisarBonoRegresoAsync(Guid usuarioId)
+        => _notificador.NotificarAsync(usuarioId, TiposNotificacion.EcoPuntosGanados,
+            $"¡Qué bueno verte de vuelta! Te regalamos {PoliticaEcoPuntos.PuntosBonoRegreso} Eco-Puntos.");
 
     /// <summary>
     /// Si la cuenta tiene 2FA: sin código → 401 "2fa_requerido" (el front muestra el campo); código incorrecto → cuenta como
@@ -235,10 +241,12 @@ public sealed class AuthService : IAuthService
             usuario.CambiarFoto(foto.Url, foto.Estado, ahora);
 
         usuario.RegistrarLoginExitoso();
+        var bonoRegreso = usuario.RegistrarActividad(ahora);
         var sesion = _emisor.Emitir(usuario, conDosFactores: conDosFactores);
         await _uow.GuardarCambiosAsync(); // índices únicos de correo y GoogleSub cubren dos altas simultáneas
         _sesiones.Invalidar(usuario.Id);
         await avisosPuntos.EnviarAsync(_notificador);
+        if (bonoRegreso) await AvisarBonoRegresoAsync(usuario.Id);
         if (creada) _log.LogInformation("Usuario registrado con Google {UsuarioId}", usuario.Id);
         return sesion with { CuentaCreada = creada };
     }
@@ -285,8 +293,10 @@ public sealed class AuthService : IAuthService
 
         var usuario = await _usuarios.ObtenerPorIdAsync(actual.UsuarioId);
         if (usuario is null || usuario.EstaEliminado || usuario.SuspensionVigente(ahora)) throw new AutenticacionException(expirada);
+        var bonoRegreso = usuario.RegistrarActividad(ahora); // marca el último ingreso (como mucho cada 6 h)
         var sesion = _emisor.Emitir(usuario, actual);
         await _uow.GuardarCambiosAsync(); // RowVersion: dos refrescos simultáneos del mismo token → uno recibe 409
+        if (bonoRegreso) await AvisarBonoRegresoAsync(usuario.Id);
         return sesion;
     }
 

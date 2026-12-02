@@ -13,13 +13,14 @@ public static class PlantillaCorreo
     private const string VerdeOscuro = "#123d27";
 
     public static MensajeCorreo Crear(string para, string asunto, string saludo, IEnumerable<string> parrafos,
-        (string Texto, string Url)? boton = null, string? pie = null)
+        (string Texto, string Url)? boton = null, string? pie = null, (string Texto, string Url)? enlaceBaja = null)
     {
         var lista = parrafos.ToList();
         var texto = new StringBuilder().Append(saludo).Append("\n\n");
         foreach (var p in lista) texto.Append(p).Append("\n\n");
         if (boton is { } b) texto.Append(b.Texto).Append(": ").Append(b.Url).Append("\n\n");
         if (pie is not null) texto.Append(pie).Append('\n');
+        if (enlaceBaja is { } baja) texto.Append(baja.Texto).Append(": ").Append(baja.Url).Append('\n');
 
         static string H(string s) => WebUtility.HtmlEncode(s);
         var html = new StringBuilder();
@@ -44,8 +45,10 @@ public static class PlantillaCorreo
         if (pie is not null) html.Append("<p style=\"margin:16px 0 0;font-size:13px;color:#5b6b61\">").Append(H(pie)).Append("</p>");
         html.Append("</td></tr>")
             .Append("<tr><td style=\"padding:16px 28px;background:#f8faf9;font-size:12px;color:#7a887f\">")
-            .Append("Economía circular para Bogotá: Trueke · Compra y venta · Donación. Este es un mensaje automático; no lo respondas con datos sensibles.")
-            .Append("</td></tr></table></td></tr></table></body></html>");
+            .Append("Economía circular para Bogotá: Trueke · Compra y venta · Donación. Este es un mensaje automático; no lo respondas con datos sensibles.");
+        if (enlaceBaja is { } bj)
+            html.Append("<br><a href=\"").Append(H(bj.Url)).Append("\" style=\"color:#5b6b61;text-decoration:underline\">").Append(H(bj.Texto)).Append("</a>");
+        html.Append("</td></tr></table></td></tr></table></body></html>");
 
         return new MensajeCorreo(para, asunto, texto.ToString().TrimEnd(), html.ToString());
     }

@@ -13,8 +13,16 @@ using MimeKit;
 
 namespace TruekeBogotaSolidario.Negocio.Correo;
 
-/// <summary>Texto plano siempre; Html opcional (se envían ambos como multipart/alternative).</summary>
-public sealed record MensajeCorreo(string Para, string Asunto, string Texto, string? Html = null);
+/// <summary>
+/// Texto plano siempre; Html opcional (se envían ambos como multipart/alternative). EnlaceBaja (https, un POST sin sesión) se
+/// publica en las cabeceras List-Unsubscribe y List-Unsubscribe-Post: Gmail y Yahoo lo piden a quien envía correos no transaccionales.
+/// </summary>
+public sealed record MensajeCorreo(string Para, string Asunto, string Texto, string? Html = null, string? EnlaceBaja = null)
+{
+    public const string CabeceraBaja = "List-Unsubscribe";
+    public const string CabeceraBajaUnClic = "List-Unsubscribe-Post";
+    public const string ValorBajaUnClic = "List-Unsubscribe=One-Click";
+}
 
 public sealed class SmtpOpciones
 {
@@ -145,7 +153,12 @@ public sealed class TransporteCorreoBrevo : ITransporteCorreo
     public async Task EnviarAsync(MensajeCorreo m, CancellationToken ct)
     {
         var cuerpo = new CorreoBrevo(
-            new DireccionBrevo(_o.Remitente, _o.NombreRemitente), [new DireccionBrevo(m.Para)], m.Asunto, m.Texto, m.Html);
+            new DireccionBrevo(_o.Remitente, _o.NombreRemitente), [new DireccionBrevo(m.Para)], m.Asunto, m.Texto, m.Html,
+            m.EnlaceBaja is null ? null : new Dictionary<string, string>
+            {
+                [MensajeCorreo.CabeceraBaja] = $"<{m.EnlaceBaja}>",
+                [MensajeCorreo.CabeceraBajaUnClic] = MensajeCorreo.ValorBajaUnClic,
+            });
         using var req = new HttpRequestMessage(HttpMethod.Post, Endpoint) { Content = JsonContent.Create(cuerpo) };
         req.Headers.Add("api-key", _o.Brevo.ClaveApi);
         req.Headers.Accept.ParseAdd("application/json");
@@ -165,7 +178,8 @@ public sealed class TransporteCorreoBrevo : ITransporteCorreo
         [property: JsonPropertyName("to")] DireccionBrevo[] Para,
         [property: JsonPropertyName("subject")] string Asunto,
         [property: JsonPropertyName("textContent")] string Texto,
-        [property: JsonPropertyName("htmlContent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Html);
+        [property: JsonPropertyName("htmlContent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Html,
+        [property: JsonPropertyName("headers"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? Cabeceras = null);
 }
 
 /// <summary>SMTP con TLS obligatorio (sirve para Brevo, SendGrid, Gmail, etc. donde el puerto no esté bloqueado).</summary>
@@ -180,6 +194,11 @@ public sealed class TransporteCorreoSmtp : ITransporteCorreo
         mensaje.From.Add(new MailboxAddress(_o.NombreRemitente, _o.Remitente));
         mensaje.To.Add(MailboxAddress.Parse(m.Para));
         mensaje.Subject = m.Asunto;
+        if (m.EnlaceBaja is not null)
+        {
+            mensaje.Headers.Add(MensajeCorreo.CabeceraBaja, $"<{m.EnlaceBaja}>");
+            mensaje.Headers.Add(MensajeCorreo.CabeceraBajaUnClic, MensajeCorreo.ValorBajaUnClic);
+        }
         mensaje.Body = new BodyBuilder { TextBody = m.Texto, HtmlBody = m.Html }.ToMessageBody();
 
         using var cliente = new SmtpClient { Timeout = 15_000 };
