@@ -61,6 +61,8 @@ export class CuentaApi {
   preferenciasAvisos = () => this.api.get<PreferenciasAvisosDto>('/usuarios/yo/preferencias-avisos');
   guardarPreferenciasAvisos = (p: ActualizarPreferenciasAvisosRequest) =>
     this.api.put<PreferenciasAvisosDto>('/usuarios/yo/preferencias-avisos', p);
+  /** Respuesta al aviso «¿Quieres recibir novedades?»: aceptar guarda el consentimiento; «no, gracias» no se vuelve a preguntar. */
+  responderNovedades = (acepta: boolean) => this.api.post<UsuarioDto>('/usuarios/yo/novedades', { acepta });
   cambiarFoto =(url: string) => this.api.put<UsuarioDto>('/usuarios/yo/foto', { url }, { silencioso: true });
   quitarFoto = () => this.api.delete<UsuarioDto>('/usuarios/yo/foto');
   registrarPush = (s: SuscripcionPushRequest) => this.api.put<void>('/push/suscripciones', s, { silencioso: true });

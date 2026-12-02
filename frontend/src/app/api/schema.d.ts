@@ -7490,6 +7490,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usuarios/yo/novedades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ResponderNovedadesRequest"];
+                    "text/json": components["schemas"]["ResponderNovedadesRequest"];
+                    "application/*+json": components["schemas"]["ResponderNovedadesRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["UsuarioDto"];
+                        "application/json": components["schemas"]["UsuarioDto"];
+                        "text/json": components["schemas"]["UsuarioDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usuarios/yo/foto": {
         parameters: {
             query?: never;
@@ -9718,6 +9761,9 @@ export interface components {
         ResponderAjusteRequest: {
             aceptar?: boolean;
         };
+        ResponderNovedadesRequest: {
+            acepta?: boolean;
+        };
         ResponderPqrRequest: {
             respuesta: string;
         };
@@ -9969,6 +10015,7 @@ export interface components {
             descripcionNegocio?: string | null;
             horarioNegocio?: string | null;
             negocioVerificado?: boolean;
+            novedadesPendiente?: boolean;
         };
         VendedorDePqrDto: {
             /** Format: uuid */
@@ -10178,6 +10225,7 @@ export type ResolverApelacionRequest = components['schemas']['ResolverApelacionR
 export type ResolverDenunciaRequest = components['schemas']['ResolverDenunciaRequest'];
 export type ResolverMensajeMarcadoRequest = components['schemas']['ResolverMensajeMarcadoRequest'];
 export type ResponderAjusteRequest = components['schemas']['ResponderAjusteRequest'];
+export type ResponderNovedadesRequest = components['schemas']['ResponderNovedadesRequest'];
 export type ResponderPqrRequest = components['schemas']['ResponderPqrRequest'];
 export type RespuestaAsistenteDto = components['schemas']['RespuestaAsistenteDto'];
 export type RestablecerClaveRequest = components['schemas']['RestablecerClaveRequest'];

@@ -125,7 +125,7 @@ export default class Avisos {
     { clave: 'intercambios', titulo: 'Solicitudes e intercambios', descripcion: 'Cuando alguien solicita tu publicación, te responden, se confirma una entrega o te califican, y cuando te preguntamos si una publicación sigue disponible.', icono: 'apreton' },
     { clave: 'mensajes', titulo: 'Mensajes nuevos', descripcion: 'Un aviso (sin el texto del mensaje) como mucho cada 2 horas por conversación.', icono: 'mensaje' },
     { clave: 'planes', titulo: 'Recordatorios de tu plan', descripcion: 'Tres días antes de que venza tu plan Premium o Negocio.', icono: 'corona' },
-    { clave: 'novedades', titulo: 'Novedades y consejos', descripcion: 'Mejoras de la plataforma e ideas para darle una segunda vida a tus cosas. Solo con tu autorización.', icono: 'hoja' },
+    { clave: 'novedades', titulo: 'Novedades y consejos', descripcion: 'Mejoras de la plataforma, ideas para darle una segunda vida a tus cosas y un recordatorio amable si pasas un tiempo sin entrar. Solo con tu autorización.', icono: 'hoja' },
     { clave: 'resumenSemanal', titulo: 'Resumen semanal', descripcion: 'Un correo a la semana con lo nuevo en tu localidad y lo que coincide con «Lo que busco». Solo si hay novedades.', icono: 'calendario' },
     { clave: 'recordatorios', titulo: 'Recordatorios si dejas de entrar', descripcion: 'Hasta cuatro correos amables (a los 7, 30, 60 y 90 días sin entrar) con lo nuevo en tu comunidad. Después no te escribimos más hasta que vuelvas.', icono: 'reloj' },
   ];

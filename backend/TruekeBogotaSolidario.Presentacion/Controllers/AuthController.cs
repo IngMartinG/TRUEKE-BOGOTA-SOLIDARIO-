@@ -174,6 +174,14 @@ public sealed class UsuariosController : ControllerBase
     public async Task<ActionResult<PreferenciasAvisosDto>> ActualizarPreferencias([FromBody] ActualizarPreferenciasAvisosRequest r)
         => Ok(await _bloqueos.ActualizarPreferenciasAsync(User.IdActual(), r));
 
+    /// <summary>
+    /// Respuesta al aviso «¿Quieres recibir novedades?». Aceptar guarda el consentimiento con su fecha; «no, gracias» no se vuelve
+    /// a preguntar. Se puede cambiar cuando quiera en las preferencias de avisos.
+    /// </summary>
+    [HttpPost("yo/novedades"), EnableRateLimiting(Politicas.LimiteEscritura)]
+    public async Task<ActionResult<UsuarioDto>> ResponderNovedades([FromBody] ResponderNovedadesRequest r)
+        => Ok(await _bloqueos.ResponderNovedadesAsync(User.IdActual(), r.Acepta));
+
     /// <summary>Foto de perfil: la URL es la de POST /archivos/subidas (tipo Imagen) tras subirla con PUT. Se guarda una copia limpia.</summary>
     [HttpPut("yo/foto"), EnableRateLimiting(Politicas.LimiteEscritura)]
     public async Task<ActionResult<UsuarioDto>> CambiarFoto([FromBody] CambiarFotoRequest r)

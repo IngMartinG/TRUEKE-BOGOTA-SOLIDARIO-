@@ -85,7 +85,7 @@ internal static class Mapeos
             u.MostrarNit, u.FechaNacimiento, u.NombreRealPendiente, u.PoliticaDatosVersion, u.TerminosVersion, u.MenorDetectado, u.RegistroOferenteCompleto,
             u.LocalidadPendiente, u.EstadoFoto.ToString(), u.MotivoRechazoFoto,
             u.EstadoFoto == EstadoFotoPerfil.Rechazada ? u.PlazoCambioFotoUtc : null, u.TieneFotoValida(ahora),
-            u.DescripcionNegocio, u.HorarioNegocio, u.NegocioVerificado(ahora));
+            u.DescripcionNegocio, u.HorarioNegocio, u.NegocioVerificado(ahora), u.NovedadesPendiente);
     }
 
     public static CategoriaDto ACategoriaDto(Categoria c) => new(c.Id, c.NombreCategoria, c.Descripcion);

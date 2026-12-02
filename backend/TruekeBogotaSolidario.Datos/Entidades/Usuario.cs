@@ -171,14 +171,34 @@ public class Usuario
     /// <summary>El bono de regreso se da una sola vez por cuenta.</summary>
     public bool BonoRegresoOtorgado { get; private set; }
 
-    public void ActualizarPreferenciasAvisos(bool intercambios, bool mensajes, bool planes, bool novedades, bool resumenSemanal, bool recordatorios = true)
+    /// <summary>Cuándo la persona dio su consentimiento para novedades (prueba de la autorización, Ley 1581). null si no lo tiene.</summary>
+    public DateTime? AceptaNovedadesUtc { get; private set; }
+    /// <summary>Cuándo respondió el aviso «¿Quieres recibir novedades?» (aceptando o no) o cambió la opción en Cuenta → Avisos. null = aún no decide.</summary>
+    public DateTime? NovedadesRespondidaUtc { get; private set; }
+    /// <summary>Se le muestra el aviso dentro de la app: no ha decidido y tampoco tiene el consentimiento.</summary>
+    public bool NovedadesPendiente => !AceptaNovedades && NovedadesRespondidaUtc is null;
+
+    public void ActualizarPreferenciasAvisos(bool intercambios, bool mensajes, bool planes, bool novedades, bool resumenSemanal, bool recordatorios = true,
+        DateTime? ahoraUtc = null)
     {
         AvisosCorreoIntercambios = intercambios;
         AvisosCorreoMensajes = mensajes;
         AvisosCorreoPlanes = planes;
-        AceptaNovedades = novedades;
+        if (novedades != AceptaNovedades) ResponderNovedades(novedades, ahoraUtc ?? DateTime.UtcNow);
         ResumenSemanal = resumenSemanal;
         AvisosReactivacion = recordatorios;
+    }
+
+    /// <summary>
+    /// Respuesta de la persona a «¿Quieres recibir novedades?». Aceptar guarda la fecha como prueba de la autorización; no aceptar
+    /// no se vuelve a preguntar. Se puede cambiar cuando quiera en Cuenta → Avisos.
+    /// </summary>
+    public void ResponderNovedades(bool acepta, DateTime ahoraUtc)
+    {
+        if (acepta && !AceptaNovedades) AceptaNovedadesUtc = ahoraUtc;
+        if (!acepta) AceptaNovedadesUtc = null;
+        AceptaNovedades = acepta;
+        NovedadesRespondidaUtc ??= ahoraUtc;
     }
 
     public void DarDeBajaRecordatorios() => AvisosReactivacion = false;

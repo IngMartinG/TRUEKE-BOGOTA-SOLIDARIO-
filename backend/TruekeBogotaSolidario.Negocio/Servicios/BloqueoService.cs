@@ -13,6 +13,8 @@ public interface IBloqueoService
     Task<IReadOnlyList<BloqueadoDto>> ListarAsync(Guid actorId);
     Task<PreferenciasAvisosDto> PreferenciasAsync(Guid actorId);
     Task<PreferenciasAvisosDto> ActualizarPreferenciasAsync(Guid actorId, ActualizarPreferenciasAvisosRequest r);
+    /// <summary>Respuesta al aviso «¿Quieres recibir novedades?» dentro de la app. Devuelve la cuenta actualizada.</summary>
+    Task<UsuarioDto> ResponderNovedadesAsync(Guid actorId, bool acepta);
 }
 
 /// <summary>
@@ -69,8 +71,16 @@ public sealed class BloqueoService : IBloqueoService
     public async Task<PreferenciasAvisosDto> ActualizarPreferenciasAsync(Guid actorId, ActualizarPreferenciasAvisosRequest r)
     {
         var u = await ActorAsync(actorId);
-        u.ActualizarPreferenciasAvisos(r.Intercambios, r.Mensajes, r.Planes, r.Novedades, r.ResumenSemanal, r.Recordatorios);
+        u.ActualizarPreferenciasAvisos(r.Intercambios, r.Mensajes, r.Planes, r.Novedades, r.ResumenSemanal, r.Recordatorios, Ahora);
         await _uow.GuardarCambiosAsync();
         return ADto(u);
+    }
+
+    public async Task<UsuarioDto> ResponderNovedadesAsync(Guid actorId, bool acepta)
+    {
+        var u = await ActorAsync(actorId);
+        u.ResponderNovedades(acepta, Ahora);
+        await _uow.GuardarCambiosAsync();
+        return Mapeos.AUsuarioDto(u, Ahora);
     }
 }
