@@ -191,6 +191,9 @@ public static class NegocioServiceCollectionExtensions
         services.AddScoped<IBusquedaGuardadaService, BusquedaGuardadaService>();
         services.AddScoped<IDeseoService, DeseoService>();
         services.AddScoped<IRetencionService, RetencionService>();
+        services.AddOptions<ReactivacionOpciones>().Bind(config.GetSection(ReactivacionOpciones.Seccion)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<FirmaBajaRecordatorios>();
+        services.AddScoped<IReactivacionService, ReactivacionService>();
         services.AddScoped<IFundacionService, FundacionService>();
         services.AddScoped<IEmpresaService, EmpresaService>();
         services.AddScoped<INegocioService, NegocioService>();

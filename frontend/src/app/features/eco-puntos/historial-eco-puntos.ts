@@ -25,6 +25,7 @@ const CONCEPTOS: Record<string, { texto: string; icono: string }> = {
   PerfilCompleto: { texto: 'Perfil completo', icono: 'usuario' },
   CalificacionRecibida: { texto: 'Te calificaron muy bien en', icono: 'estrella' },
   DenunciaConfirmada: { texto: 'Denuncia confirmada', icono: 'escudo' },
+  BonoRegreso: { texto: 'Bienvenida de vuelta', icono: 'regalo' },
 };
 
 /** Historial de Eco-Puntos: de dónde vino cada punto y en qué se usó, con el saldo después de cada movimiento. */

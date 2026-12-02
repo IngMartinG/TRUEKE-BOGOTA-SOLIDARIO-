@@ -98,6 +98,23 @@ public sealed class UsuarioRepository : IUsuarioRepository
                         && (u.ResumenSemanalEnviadoUtc == null || u.ResumenSemanalEnviadoUtc < enviadoAntesDeUtc))
             .OrderBy(u => u.ResumenSemanalEnviadoUtc).ThenBy(u => u.Id).Take(Math.Clamp(maximo, 1, 500)).ToListAsync();
 
+    public async Task<IReadOnlyList<Usuario>> ListarParaReactivacionAsync(DateTime ahoraUtc, bool soloConNovedades, int maximo)
+    {
+        var d = PoliticaReactivacion.DiasPorCorreo; // 4 tramos fijos: cada uno con su propio umbral de inactividad
+        var (c0, c1, c2, c3) = (ahoraUtc.AddDays(-d[0]), ahoraUtc.AddDays(-d[1]), ahoraUtc.AddDays(-d[2]), ahoraUtc.AddDays(-d[3]));
+        var entreCorreos = ahoraUtc.AddDays(-PoliticaReactivacion.DiasMinimosEntreCorreos);
+        return await _db.Usuarios
+            .Where(u => u.AvisosReactivacion && u.CorreoVerificado && !u.EstaEliminado && u.MenorDetectadoUtc == null
+                        && !(u.EstaSuspendido && (u.SuspendidoHasta == null || u.SuspendidoHasta > ahoraUtc))
+                        && (!soloConNovedades || u.AceptaNovedades)
+                        && (u.ReactivacionEnviadoUtc == null || u.ReactivacionEnviadoUtc <= entreCorreos)
+                        && ((u.ReactivacionEnviados == 0 && (u.UltimaActividadUtc ?? u.FechaRegistro) <= c0)
+                            || (u.ReactivacionEnviados == 1 && (u.UltimaActividadUtc ?? u.FechaRegistro) <= c1)
+                            || (u.ReactivacionEnviados == 2 && (u.UltimaActividadUtc ?? u.FechaRegistro) <= c2)
+                            || (u.ReactivacionEnviados == 3 && (u.UltimaActividadUtc ?? u.FechaRegistro) <= c3)))
+            .OrderBy(u => u.UltimaActividadUtc ?? u.FechaRegistro).ThenBy(u => u.Id).Take(Math.Clamp(maximo, 1, 500)).ToListAsync();
+    }
+
     public async Task<IReadOnlyList<Guid>> ListarConBonosPendientesAsync(DateTime publicadaHastaUtc, DateTime ahoraUtc, int maximo)
         => await _db.Usuarios.AsNoTracking()
             .Where(u => !u.EstaEliminado && !(u.EstaSuspendido && (u.SuspendidoHasta == null || u.SuspendidoHasta > ahoraUtc))

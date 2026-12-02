@@ -92,6 +92,8 @@ public class ArquitecturaTests
             "GET api/v1/usuarios/{id:guid}/publicaciones",
             "GET api/v1/usuarios/{id:guid}/calificaciones",
             "POST api/v1/pagos/wompi/eventos",
+            // baja de un clic de los recordatorios "te extrañamos": la firma del enlace es la prueba (autorizado por el dueño el 2026-12-02)
+            "POST api/v1/auth/baja-recordatorios",
             // vista previa al compartir (WhatsApp, Facebook, X): solo datos ya públicos del catálogo
             "GET compartir/publicaciones/{id:guid}",
             "GET compartir/publicaciones/{id:guid}/imagen.jpg",

@@ -67,6 +67,12 @@ public interface IUsuarioRepository
     /// <summary>Con seguimiento: activaron el resumen semanal, tienen el correo verificado y no lo recibieron desde la fecha.</summary>
     Task<IReadOnlyList<Usuario>> ListarParaResumenSemanalAsync(DateTime enviadoAntesDeUtc, DateTime ahoraUtc, int maximo);
     /// <summary>
+    /// Con seguimiento: cuentas con el correo verificado (ni eliminadas, ni suspendidas, ni de menores) a las que ya les toca el
+    /// siguiente correo de reactivación según los días sin entrar (<c>PoliticaReactivacion</c>). Con <paramref name="soloConNovedades"/>,
+    /// solo las que dieron su consentimiento expreso para novedades.
+    /// </summary>
+    Task<IReadOnlyList<Usuario>> ListarParaReactivacionAsync(DateTime ahoraUtc, bool soloConNovedades, int maximo);
+    /// <summary>
     /// Cuentas activas (ni eliminadas ni suspendidas) a las que les falta recibir un bono de una sola vez que ya ganaron: perfil
     /// completo, o una publicación activa (visible, disponible o en negociación) desde <paramref name="publicadaHastaUtc"/> o antes.
     /// </summary>

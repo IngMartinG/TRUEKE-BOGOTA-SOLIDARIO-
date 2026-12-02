@@ -814,7 +814,7 @@ public sealed record SenalesConfianzaDto(bool CorreoVerificado, bool IdentidadVe
 public sealed record BloqueadoDto(PerfilPublicoDto Perfil, DateTime FechaUtc);
 
 /// <summary>Avisos por correo opcionales. Los de seguridad, pagos, PQR y moderación siempre se envían.</summary>
-public sealed record PreferenciasAvisosDto(bool Intercambios, bool Mensajes, bool Planes, bool Novedades, bool ResumenSemanal);
+public sealed record PreferenciasAvisosDto(bool Intercambios, bool Mensajes, bool Planes, bool Novedades, bool ResumenSemanal, bool Recordatorios = true);
 
 public sealed class ActualizarPreferenciasAvisosRequest
 {
@@ -824,6 +824,8 @@ public sealed class ActualizarPreferenciasAvisosRequest
     public bool Novedades { get; init; }
     /// <summary>Resumen semanal por correo (apagado por defecto).</summary>
     public bool ResumenSemanal { get; init; }
+    /// <summary>"Te extrañamos": recordatorios si dejas de entrar (encendido por defecto; se apaga también desde el propio correo).</summary>
+    public bool Recordatorios { get; init; } = true;
 }
 
 public sealed class CambiarFotoRequest

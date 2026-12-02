@@ -24,6 +24,9 @@ export class AuthApi {
   verificarCorreo = (token: string) =>
     this.api.post<void>('/auth/verificar-correo', { token }, { silencioso: true });
   reenviarVerificacion = () => this.api.post<void>('/auth/reenviar-verificacion');
+  /** Baja de un clic de los recordatorios «te extrañamos»: la firma del enlace del correo es la prueba (sin sesión). */
+  bajaRecordatorios = (usuario: string, firma: string) =>
+    this.api.post<void>(`/auth/baja-recordatorios?u=${encodeURIComponent(usuario)}&t=${encodeURIComponent(firma)}`, {}, { silencioso: true });
   olvideClave = (correo: string, captchaToken: string | null) =>
     this.api.post<void>('/auth/olvide-clave', { correo, captchaToken }, { silencioso: true });
   restablecerClave = (token: string, claveNueva: string) =>

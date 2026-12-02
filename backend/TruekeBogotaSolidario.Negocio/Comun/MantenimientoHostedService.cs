@@ -65,6 +65,12 @@ public sealed class MantenimientoHostedService : BackgroundService
             catch (Exception ex) { _log.LogError(ex, "Fallo revisando los avisos de la lista de deseos"); }
             try { await RetenerAsync(); }
             catch (Exception ex) { _log.LogError(ex, "Fallo en \"¿Sigue disponible?\" o en el resumen semanal"); }
+            try
+            {
+                using var scope = _fabrica.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<IReactivacionService>().EnviarAsync();
+            }
+            catch (Exception ex) { _log.LogError(ex, "Fallo enviando los correos de reactivación"); }
 
             try { await Task.Delay(Intervalo, ct); }
             catch (OperationCanceledException) { break; }

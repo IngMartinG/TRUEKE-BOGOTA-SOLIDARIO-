@@ -20,6 +20,11 @@ public interface IRetencionService
     Task<int> PausarSinRespuestaAsync(int maximo);
     /// <summary>Resumen semanal por correo a quien lo activó: novedades en su localidad y coincidencias con "Lo que busco".</summary>
     Task<int> EnviarResumenesSemanalesAsync(int maximo);
+    /// <summary>
+    /// Lo nuevo para esta persona entre las dos fechas: objetos publicados en su localidad y coincidencias con "Lo que busco"
+    /// (sin las de personas bloqueadas). Lista vacía si no hay nada que contar. Lo usan el resumen semanal y los correos de reactivación.
+    /// </summary>
+    Task<List<string>> NovedadesParaAsync(Usuario u, DateTime desdeUtc, DateTime hastaUtc);
 }
 
 public sealed class RetencionService : IRetencionService
@@ -116,7 +121,7 @@ public sealed class RetencionService : IRetencionService
         {
             try
             {
-                var parrafos = await ContenidoResumenAsync(u, desde, ahora);
+                var parrafos = await NovedadesParaAsync(u, desde, ahora);
                 if (parrafos.Count == 0) continue; // sin novedades no se escribe
                 _correo.Encolar(PlantillaCorreo.Crear(u.Correo, "Tu semana en Trueke", $"Hola {Mapeos.NombrePublico(u.NombreCompleto)}:",
                     parrafos, ("Explorar el catálogo", $"{Frontend}/explorar"),
@@ -132,7 +137,7 @@ public sealed class RetencionService : IRetencionService
         return enviados;
     }
 
-    private async Task<List<string>> ContenidoResumenAsync(Usuario u, DateTime desde, DateTime ahora)
+    public async Task<List<string>> NovedadesParaAsync(Usuario u, DateTime desde, DateTime ahora)
     {
         var bloqueados = await _bloqueos.RelacionadosAsync(u.Id);
         var parrafos = new List<string>();

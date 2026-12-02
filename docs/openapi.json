@@ -2616,6 +2616,35 @@
         }
       }
     },
+    "/api/v1/auth/baja-recordatorios": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "name": "u",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/auth/olvide-clave": {
       "post": {
         "tags": [
@@ -8611,6 +8640,9 @@
           },
           "resumenSemanal": {
             "type": "boolean"
+          },
+          "recordatorios": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -13620,6 +13652,9 @@
             "type": "boolean"
           },
           "resumenSemanal": {
+            "type": "boolean"
+          },
+          "recordatorios": {
             "type": "boolean"
           }
         },

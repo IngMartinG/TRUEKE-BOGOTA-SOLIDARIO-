@@ -40,6 +40,11 @@ public static class PoliticaEcoPuntos
     /// <summary>Una sola vez por persona: foto de perfil, correo verificado y localidad.</summary>
     public const int PuntosPerfilCompleto = 30;
     /// <summary>
+    /// Una sola vez por cuenta: quien recibió el correo de reactivación que lo ofrece (a los 60 días sin entrar) y vuelve a iniciar
+    /// sesión. No sube de nivel y, al ser de una sola vez, no se puede farmear dejando de entrar a propósito.
+    /// </summary>
+    public const int PuntosBonoRegreso = 10;
+    /// <summary>
     /// Por calificación recibida en un intercambio completado. Solo cuenta una por pareja en <see cref="DiasEntreCalificacionesMismaPareja"/>
     /// días y como máximo <see cref="MaxTransaccionesConPuntosPorDia"/> en 24 h.
     /// </summary>

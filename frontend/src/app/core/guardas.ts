@@ -39,7 +39,7 @@ export const exigirCuentaCompleta: CanActivateFn = (ruta, estado) => {
 };
 
 /** Páginas que una cuenta sin fecha de nacimiento sí puede abrir: registrarla, leer lo legal, pedir ayuda y sus datos. */
-const LIBRES_SIN_FECHA = ['/completar-perfil', '/privacidad', '/terminos', '/accesibilidad', '/ayuda', '/pqrs', '/cuenta/privacidad', '/cuenta/soporte', '/verificar-correo', '/verifica-tu-correo'];
+const LIBRES_SIN_FECHA = ['/completar-perfil', '/privacidad', '/terminos', '/accesibilidad', '/ayuda', '/pqrs', '/cuenta/privacidad', '/cuenta/soporte', '/verificar-correo', '/verifica-tu-correo', '/baja-correos'];
 
 /**
  * Se aplica a TODAS las rutas: con sesión pero sin la mayoría de edad registrada (cuentas creadas antes de pedirla) o sin

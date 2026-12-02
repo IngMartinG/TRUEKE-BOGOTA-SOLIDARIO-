@@ -118,6 +118,23 @@ public sealed class UrlsOpciones
     public List<string> HostsPermitidosDocumentos { get; set; } = new();
 }
 
+/// <summary>
+/// Correos para quien dejó de entrar (7, 30, 60 y 90 días; ver PoliticaReactivacion). Apagado por defecto: se enciende con
+/// Reactivacion__Habilitada=true cuando el dueño lo decide.
+/// </summary>
+public sealed class ReactivacionOpciones
+{
+    public const string Seccion = "Reactivacion";
+    public bool Habilitada { get; set; }
+    /// <summary>
+    /// true (por defecto) = solo a quien dio su consentimiento expreso para novedades (Ley 1581). Ponerlo en false amplía el envío
+    /// a todas las cuentas verificadas: hazlo solo cuando la política de datos ya informe este uso y exista el aviso a las cuentas actuales.
+    /// </summary>
+    public bool SoloConNovedades { get; set; } = true;
+    /// <summary>Tope de correos por revisión (cada hora): cuida el límite diario de Brevo, que comparte con los correos de seguridad.</summary>
+    [Range(1, 100)] public int MaximoPorEjecucion { get; set; } = 10;
+}
+
 public sealed class LegalOpciones
 {
     public const string Seccion = "Legal";
