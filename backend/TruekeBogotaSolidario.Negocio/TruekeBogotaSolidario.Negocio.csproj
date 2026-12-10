@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Google.Apis.Auth" Version="1.78.0" />
+    <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
     <PackageReference Include="Lib.Net.Http.WebPush" Version="3.3.1" />
     <PackageReference Include="MailKit" Version="5.0.0" />
     <!-- Informes PDF de impacto. Licencia Community (gratis por debajo de USD 1 M de ingresos brutos anuales; se revisa al
@@ -31,9 +31,9 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" Version="10.0.15" />
     <!-- Detector de rostros de la foto de perfil (modelo local en Archivos/Modelos; ninguna foto sale del servidor). -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
-    <PackageReference Include="SkiaSharp" Version="4.156.1" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <!-- Binarios nativos de Skia para Linux (Docker / Render) sin depender de fontconfig ni otras librerías del sistema. -->
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.156.1" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>
