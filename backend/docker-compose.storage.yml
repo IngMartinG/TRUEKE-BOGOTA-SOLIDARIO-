@@ -31,7 +31,7 @@ services:
       retries: 30
 
   storage:
-    image: supabase/storage-api:v1.104.1@sha256:8b0430fabb341cee5c3d1ce2127b550caf1c5d117dd2e285e7ae2bb0f25a0b4b
+    image: supabase/storage-api:v1.106.5@sha256:6005c958bc82c9eb207247eb3075bb2d31dc0995da23494f884cb90f7b7d85b9
     environment:
       <<: *llaves
       DATABASE_URL: postgres://postgres:storage-local@storage-db:5432/storage
