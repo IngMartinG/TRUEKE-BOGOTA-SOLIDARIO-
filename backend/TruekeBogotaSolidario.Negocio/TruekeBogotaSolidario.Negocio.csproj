@@ -17,7 +17,7 @@
   <ItemGroup>
     <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
     <PackageReference Include="Lib.Net.Http.WebPush" Version="3.3.1" />
-    <PackageReference Include="MailKit" Version="5.0.0" />
+    <PackageReference Include="MailKit" Version="5.1.1" />
     <!-- Informes PDF de impacto. Licencia Community (gratis por debajo de USD 1 M de ingresos brutos anuales; se revisa al
          crecer). Trae sus binarios nativos de Skia para linux-x64 (probado en la imagen aspnet:10.0 de producción). -->
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
