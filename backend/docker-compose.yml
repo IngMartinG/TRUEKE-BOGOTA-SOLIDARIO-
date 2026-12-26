@@ -99,7 +99,7 @@ services:
       - ALL
 
   postgres:
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
     volumes:
@@ -117,7 +117,7 @@ services:
   # Crea el usuario de la aplicación (trueke_app) y la base "trueke" con él como dueño: puede migrar su esquema pero
   # no administrar el servidor ni ver otras bases. Le pone la clave de .env. Corre una vez en cada arranque y termina.
   db-usuario:
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
