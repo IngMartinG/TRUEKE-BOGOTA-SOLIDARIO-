@@ -145,6 +145,13 @@ que ya estaba publicado y no cumple salió del catálogo hacia revisión (no se 
   **Pendiente: revisión del abogado antes de fusionar.** Las secciones de los términos que enlazan otras pantallas (prohibidas,
   retracto, conducta) llevan ancla propia, para que no se rompan al agregar secciones.
 
+## D-023 — Las publicaciones no se pausan solas (2026-12-27)
+- Reemplaza el primer punto de D-018: una publicación se queda en el catálogo hasta que se venda, se entregue o el dueño la
+  cancele. Con pocas publicaciones, pausarlas por falta de respuesta vaciaba el catálogo.
+- Se mantiene la pregunta "¿Sigue disponible?" a los 30 días sin actividad, una sola vez y sin consecuencias.
+- La migración `RepublicarPausadas` devolvió al catálogo las que se habían pausado. El estado `Pausada` se conserva en el
+  contrato de la API, pero ya no se asigna.
+
 ## Pendientes de decidir
 - Precio de "Destacar": 5.000 COP por 7 días desde el 2026-10-30 (antes 6.000). Revisar con datos reales cuando se encienda el cobro.
 - Punto físico o 100 % digital.

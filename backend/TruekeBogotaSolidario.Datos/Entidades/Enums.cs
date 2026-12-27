@@ -8,7 +8,7 @@ public enum RolUsuarioEnum { Invitado = 0, Cliente = 1, Administrador = 2, Super
 
 public enum ModoTransaccion { Trueke = 1, Compra = 2, Donacion = 3 }
 
-/// <summary>Pausada: nadie confirmó a tiempo que seguía disponible. Sale del catálogo y el dueño la puede reactivar.</summary>
+/// <summary>Pausada: fuera del catálogo hasta que el dueño la reactive. Ya no se asigna sola (ver D-023).</summary>
 /// <summary>
 /// Agotada: una publicación con existencias a la que no le quedan unidades por vender. Sale del catálogo, pero no se cierra:
 /// vuelve a Disponible si el dueño repone unidades o si una venta apartada no se concreta.

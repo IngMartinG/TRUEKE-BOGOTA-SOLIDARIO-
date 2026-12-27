@@ -115,9 +115,9 @@ public class Publicacion
     /// <summary>null la desliga. Quien llama comprueba que la campaña esté activa y sea de la empresa del dueño.</summary>
     public void LigarACampana(Guid? campanaId) => CampanaId = campanaId;
 
-    // "¿Sigue disponible?": a los 30 días sin actividad se le pregunta al dueño; sin respuesta en 7 días más, se pausa.
+    // "¿Sigue disponible?": a los 30 días sin actividad se le pregunta al dueño. Es solo un recordatorio: la publicación
+    // sigue en el catálogo hasta que se venda, se entregue o el dueño la cancele.
     public const int DiasSinActividadParaPreguntar = 30;
-    public const int DiasParaResponderDisponibilidad = 7;
     /// <summary>Cuándo se le preguntó al dueño si sigue disponible (null = no hay pregunta pendiente).</summary>
     public DateTime? DisponibilidadPedidaUtc { get; private set; }
     /// <summary>Última vez que el dueño confirmó que sigue disponible o la reactivó (cuenta como actividad).</summary>
@@ -129,15 +129,7 @@ public class Publicacion
         DisponibilidadPedidaUtc = ahoraUtc;
     }
 
-    /// <summary>Nadie respondió a tiempo: sale del catálogo hasta que el dueño la reactive.</summary>
-    public void Pausar()
-    {
-        if (Estado != EstadoPublicacionEnum.Disponible || DisponibilidadPedidaUtc is null)
-            throw new ReglaDeNegocioException("Solo se pausa una publicación disponible a la que se le preguntó si seguía disponible.");
-        Estado = EstadoPublicacionEnum.Pausada;
-    }
-
-    /// <summary>El dueño responde "sigue disponible" (o la reactiva si ya estaba pausada).</summary>
+    /// <summary>El dueño responde "sigue disponible" (o reactiva una que quedó pausada).</summary>
     public void ConfirmarDisponibilidad(DateTime ahoraUtc)
     {
         if (Estado is not (EstadoPublicacionEnum.Disponible or EstadoPublicacionEnum.Pausada))

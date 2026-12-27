@@ -71,9 +71,9 @@ type Filtro = 'activas' | 'negociacion' | 'cerradas';
                   </div>
                   <p class="mt-1.5 truncate font-display font-bold">{{ p.titulo }}</p>
                   @if (p.estado === 'Pausada') {
-                    <p class="mt-0.5 text-xs text-tierra-700 dark:text-tierra-500">No aparece en el catálogo porque no confirmaste que siguiera disponible. Reactívala si aún la tienes.</p>
+                    <p class="mt-0.5 text-xs text-tierra-700 dark:text-tierra-500">No aparece en el catálogo. Reactívala si aún la tienes.</p>
                   } @else if (p.estado === 'Disponible' && p.disponibilidadPedidaUtc) {
-                    <p class="mt-0.5 text-xs font-semibold text-sol-600 dark:text-sol-300">¿Sigue disponible? Confírmalo antes del {{ limitePausa(p) | fecha }} o la pausaremos.</p>
+                    <p class="mt-0.5 text-xs font-semibold text-sol-600 dark:text-sol-300">¿Sigue disponible? Sigue publicada; confírmalo o cancélala si ya no la tienes.</p>
                   }
                   @if (p.moderacion === 'Rechazada' && p.motivoRechazoModeracion) {
                     <p class="mt-0.5 text-xs text-tierra-700 dark:text-tierra-500">{{ p.motivoRechazoModeracion }} Edítala para enviarla de nuevo.</p>
@@ -246,11 +246,6 @@ export default class MisPublicaciones {
 
   protected puedeImpulsar(p: PublicacionDto): boolean {
     return !p.proximoImpulsoUtc || Date.parse(p.proximoImpulsoUtc) <= Date.now();
-  }
-
-  /** Se pausa 7 días después de la pregunta (DiasParaResponderDisponibilidad en el backend). */
-  protected limitePausa(p: PublicacionDto): string {
-    return new Date(Date.parse(p.disponibilidadPedidaUtc!) + 7 * 86_400_000).toISOString();
   }
 
   protected async sigueDisponible(p: PublicacionDto): Promise<void> {

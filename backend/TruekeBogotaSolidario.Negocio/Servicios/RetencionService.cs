@@ -16,8 +16,6 @@ public interface IRetencionService
 {
     /// <summary>A los 30 días sin actividad le pregunta al dueño si la publicación sigue disponible.</summary>
     Task<int> PreguntarDisponibilidadAsync(int maximo);
-    /// <summary>Pausa las que nadie confirmó en los 7 días siguientes a la pregunta.</summary>
-    Task<int> PausarSinRespuestaAsync(int maximo);
     /// <summary>Resumen semanal por correo a quien lo activó: novedades en su localidad y coincidencias con "Lo que busco".</summary>
     Task<int> EnviarResumenesSemanalesAsync(int maximo);
     /// <summary>
@@ -65,32 +63,13 @@ public sealed class RetencionService : IRetencionService
 
         foreach (var p in pubs)
             await _notificador.NotificarAsync(p.PropietarioId, TiposNotificacion.PublicacionSigueDisponible,
-                $"¿«{p.Titulo}» sigue disponible? Confírmalo en Mis publicaciones; si no, la pausaremos en {Publicacion.DiasParaResponderDisponibilidad} días.", p.Id);
+                $"¿«{p.Titulo}» sigue disponible? Sigue publicada; si ya no la tienes, cancélala.", p.Id);
         EnviarCorreos(pubs, "¿Tus publicaciones siguen disponibles?",
             [$"Hace {Publicacion.DiasSinActividadParaPreguntar} días que no hay movimiento en estas publicaciones:"],
-            [$"Si siguen disponibles, confírmalo con un clic. Si no respondes en {Publicacion.DiasParaResponderDisponibilidad} días, las pausaremos: saldrán del catálogo y podrás reactivarlas cuando quieras.",
-             "Si ya no las tienes, cancélalas para que nadie te escriba por algo que ya no está."],
+            ["Siguen publicadas: no tienes que hacer nada para que se queden en el catálogo. Si siguen disponibles, puedes confirmarlo con un clic.",
+             "Si ya las vendiste o entregaste, cancélalas para que nadie te escriba por algo que ya no está."],
             "Confirmar en Mis publicaciones");
         _log.LogInformation("¿Sigue disponible?: {Total} publicaciones preguntadas", pubs.Count);
-        return pubs.Count;
-    }
-
-    public async Task<int> PausarSinRespuestaAsync(int maximo)
-    {
-        var ahora = Ahora;
-        var pubs = await _pubs.ListarParaPausarAsync(ahora.AddDays(-Publicacion.DiasParaResponderDisponibilidad), maximo);
-        if (pubs.Count == 0) return 0;
-        foreach (var p in pubs) p.Pausar();
-        await _uow.GuardarCambiosAsync();
-
-        foreach (var p in pubs)
-            await _notificador.NotificarAsync(p.PropietarioId, TiposNotificacion.PublicacionPausada,
-                $"Pausamos «{p.Titulo}» porque no confirmaste que siguiera disponible. Reactívala en Mis publicaciones cuando quieras.", p.Id);
-        EnviarCorreos(pubs, "Pausamos algunas de tus publicaciones",
-            ["No confirmaste que estas publicaciones siguieran disponibles, así que las pausamos y salieron del catálogo:"],
-            ["No se borró nada: puedes reactivarlas desde Mis publicaciones con un clic."],
-            "Ir a Mis publicaciones");
-        _log.LogInformation("¿Sigue disponible?: {Total} publicaciones pausadas", pubs.Count);
         return pubs.Count;
     }
 
