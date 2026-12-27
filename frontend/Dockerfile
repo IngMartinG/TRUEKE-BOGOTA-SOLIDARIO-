@@ -3,7 +3,7 @@
 #   docker build -t trueke-web .
 #   docker run -p 8081:8080 -e API_UPSTREAM=http://api:8080 trueke-web
 # Etapa 1: compilación (Node solo existe aquí; la imagen final no lleva código fuente ni herramientas).
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS compilacion
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS compilacion
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

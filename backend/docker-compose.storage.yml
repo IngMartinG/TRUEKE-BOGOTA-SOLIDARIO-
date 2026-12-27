@@ -18,7 +18,7 @@ x-llaves: &llaves
 
 services:
   storage-db:
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment:
       POSTGRES_PASSWORD: storage-local
       POSTGRES_DB: storage
@@ -31,7 +31,7 @@ services:
       retries: 30
 
   storage:
-    image: supabase/storage-api:v1.104.1@sha256:8b0430fabb341cee5c3d1ce2127b550caf1c5d117dd2e285e7ae2bb0f25a0b4b
+    image: supabase/storage-api:v1.112.43@sha256:11f47124685cfe3c728f028ff942c0827dfc044bc589d8a4255857b38115a20f
     environment:
       <<: *llaves
       DATABASE_URL: postgres://postgres:storage-local@storage-db:5432/storage
