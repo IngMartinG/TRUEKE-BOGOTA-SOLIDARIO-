@@ -396,6 +396,46 @@ public class PostgreSqlTests : IClassFixture<PostgreSqlFixture>
         """;
 
     [SkippableFact]
+    public async Task La_migracion_devuelve_al_catalogo_las_publicaciones_pausadas()
+    {
+        Skip.IfNot(_sql.Disponible, _sql.MotivoNoDisponible);
+        var cadena = _sql.NuevaBase();
+        await using (var db = Contexto(cadena)) await db.GetService<IMigrator>().MigrateAsync("20261202140833_AvisoDeNovedades");
+
+        Guid pausada, cancelada;
+        await using (var db = Contexto(cadena))
+        {
+            var duenio = new Datos.Entidades.Usuario("Dueña Prueba", "Suba", $"pausa{Guid.NewGuid():N}@t.co", "Clave12345");
+            var categoria = await db.Categorias.FirstAsync(c => c.Id == 1);
+            db.Usuarios.Add(duenio);
+            Guid Crear(string titulo)
+            {
+                var p = new Datos.Entidades.Publicacion(duenio.Id, new Datos.Entidades.DatosPublicacion(titulo, "Para la prueba", categoria,
+                    Datos.Entidades.ModoTransaccion.Donacion, Datos.Entidades.CondicionProducto.Usado, null, "11001", "Suba", null, null, null, null));
+                db.Publicaciones.Add(p);
+                return p.Id;
+            }
+            (pausada, cancelada) = (Crear("Lámpara"), Crear("Silla"));
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE "Publicaciones" SET "Estado" = 'Pausada', "DisponibilidadPedidaUtc" = now() WHERE "Id" = {pausada};
+                UPDATE "Publicaciones" SET "Estado" = 'Cancelada' WHERE "Id" = {cancelada};
+                """);
+        }
+
+        await using (var db = Contexto(cadena))
+        {
+            await db.Database.MigrateAsync();
+            var vuelta = await db.Publicaciones.AsNoTracking().SingleAsync(p => p.Id == pausada);
+            Assert.Equal(Datos.Entidades.EstadoPublicacionEnum.Disponible, vuelta.Estado);
+            Assert.Null(vuelta.DisponibilidadPedidaUtc);
+            Assert.NotNull(vuelta.DisponibilidadConfirmadaUtc);
+            Assert.Equal(Datos.Entidades.EstadoPublicacionEnum.Cancelada,
+                (await db.Publicaciones.AsNoTracking().SingleAsync(p => p.Id == cancelada)).Estado);
+        }
+    }
+
+    [SkippableFact]
     public async Task La_migracion_de_higiene_manda_a_revision_solo_lo_usado_de_ropa_interior_medias_y_trajes_de_bano()
     {
         Skip.IfNot(_sql.Disponible, _sql.MotivoNoDisponible);

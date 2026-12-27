@@ -89,7 +89,6 @@ public static class TiposNotificacion
     /// <summary>Al dueño: 30 días sin actividad, ¿sigue disponible? (RecursoId = PublicacionId).</summary>
     public const string PublicacionSigueDisponible = "PublicacionSigueDisponible";
     /// <summary>Al dueño: nadie confirmó en 7 días y se pausó (RecursoId = PublicacionId).</summary>
-    public const string PublicacionPausada = "PublicacionPausada";
     // Solo para moderadores
     public const string AlertaPagoEnRevision = "AlertaPagoEnRevision";
     public const string PqrNueva = "PqrNueva";

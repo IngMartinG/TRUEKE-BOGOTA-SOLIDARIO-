@@ -397,12 +397,6 @@ public sealed class PublicacionRepository : IPublicacionRepository
                         && !(p.Propietario.EstaSuspendido && (p.Propietario.SuspendidoHasta == null || p.Propietario.SuspendidoHasta > ahoraUtc)))
             .OrderBy(p => p.FechaRelevancia).ThenBy(p => p.Id).Take(Math.Clamp(maximo, 1, 500)).ToListAsync();
 
-    public async Task<IReadOnlyList<Publicacion>> ListarParaPausarAsync(DateTime preguntadasAntesDeUtc, int maximo)
-        => await _db.Publicaciones.Include(p => p.Propietario)
-            .Where(p => p.Estado == EstadoPublicacionEnum.Disponible && p.DisponibilidadPedidaUtc != null
-                        && p.DisponibilidadPedidaUtc < preguntadasAntesDeUtc)
-            .OrderBy(p => p.DisponibilidadPedidaUtc).ThenBy(p => p.Id).Take(Math.Clamp(maximo, 1, 500)).ToListAsync();
-
     public async Task<IReadOnlyDictionary<Guid, int>> ContarVisiblesPorPropietarioAsync(IReadOnlyCollection<Guid> propietarioIds, DateTime ahoraUtc)
         => propietarioIds.Count == 0 ? new Dictionary<Guid, int>() : await Visibles(ahoraUtc).Where(p => propietarioIds.Contains(p.PropietarioId))
             .GroupBy(p => p.PropietarioId).Select(g => new { g.Key, Total = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Total);

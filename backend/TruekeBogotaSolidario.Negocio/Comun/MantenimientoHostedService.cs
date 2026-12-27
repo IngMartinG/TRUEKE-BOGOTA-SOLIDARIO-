@@ -183,11 +183,8 @@ public sealed class MantenimientoHostedService : BackgroundService
         return usuarios.Count;
     }
 
-    /// <summary>Primero se pausa lo que ya venció y después se pregunta: una publicación nunca se pregunta y se pausa en la misma vuelta.</summary>
     internal async Task RetenerAsync()
     {
-        using (var scope = _fabrica.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<IRetencionService>().PausarSinRespuestaAsync(200);
         using (var scope = _fabrica.CreateScope())
             await scope.ServiceProvider.GetRequiredService<IRetencionService>().PreguntarDisponibilidadAsync(200);
         using (var scope = _fabrica.CreateScope())

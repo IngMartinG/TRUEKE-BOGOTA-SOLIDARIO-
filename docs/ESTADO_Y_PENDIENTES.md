@@ -732,7 +732,8 @@ Paquetes `Microsoft.*` a 10.0.15 por el aviso GHSA-wr8v-9x5q-ggcm del backplane 
   decisión del dueño (ver Pendiente).
 
 ## Hecho el 2026-10-30 — retención: "¿Sigue disponible?", resumen semanal, logros y metas
-Paso 7 del plan de producto (Bloque 5, D-018). Migración `Retencion`.
+Paso 7 del plan de producto (Bloque 5, D-018). Migración `Retencion`. **Cambiado el 2026-12-27 (D-023): la pausa automática
+se quitó; la pregunta queda como recordatorio y las publicaciones no salen del catálogo.**
 - **"¿Sigue disponible?"** (`IRetencionService`, desde `MantenimientoHostedService` cada hora): a una publicación disponible sin
   actividad en 30 días (no se publicó, impulsó, editó ni confirmó, y no recibió solicitudes) se le pregunta al dueño con una
   notificación (`PublicacionSigueDisponible`) y, si tiene activos los avisos de intercambios, un correo con todas sus

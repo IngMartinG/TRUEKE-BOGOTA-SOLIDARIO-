@@ -1,17 +1,19 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using TruekeBogotaSolidario.Negocio.Comun;
 using TruekeBogotaSolidario.Negocio.Servicios;
 using TruekeBogotaSolidario.Pruebas.Infraestructura;
 
 namespace TruekeBogotaSolidario.Pruebas.Integracion;
 
 /// <summary>
-/// Retención: "¿Sigue disponible?" (pregunta a los 30 días sin actividad y pausa 7 días después), resumen semanal opcional,
+/// Retención: "¿Sigue disponible?" (pregunta a los 30 días sin actividad, sin ocultar nada), resumen semanal opcional,
 /// metas comunitarias en /impacto (con el mínimo de 3 intercambios) y el logro de 100 kg.
 /// </summary>
 public class RetencionTests : IClassFixture<FabricaApi>
@@ -58,8 +60,13 @@ public class RetencionTests : IClassFixture<FabricaApi>
         await paso(scope.ServiceProvider.GetRequiredService<IRetencionService>());
     }
 
+    /// <summary>La pasada completa de la tarea de mantenimiento, tal como corre cada hora.</summary>
+    private Task MantenimientoAsync()
+        => new MantenimientoHostedService(_f.Services.GetRequiredService<IServiceScopeFactory>(), _reloj,
+            NullLogger<MantenimientoHostedService>.Instance).RetenerAsync();
+
     [Fact]
-    public async Task Pregunta_a_los_30_dias_pausa_a_los_7_mas_y_el_duenio_la_reactiva()
+    public async Task Pregunta_una_vez_a_los_30_dias_y_sin_respuesta_sigue_publicada()
     {
         var sesion = await Api.RegistrarSesionAsync(_f, "duenioInactivo");
         var duenio = Api.ConToken(_f, sesion.Token);
@@ -69,42 +76,27 @@ public class RetencionTests : IClassFixture<FabricaApi>
 
         // Antes de los 30 días no pasa nada
         _reloj.Avanzar(TimeSpan.FromDays(29));
-        await RetenerAsync(r => r.PreguntarDisponibilidadAsync(500));
+        await MantenimientoAsync();
         Assert.Equal(JsonValueKind.Null, (await MiaAsync(duenio, pub)).GetProperty("disponibilidadPedidaUtc").ValueKind);
 
         // A los 30: notificación y correo con el título, y nadie más puede responder por el dueño
         _reloj.Avanzar(TimeSpan.FromDays(2));
-        await RetenerAsync(r => r.PreguntarDisponibilidadAsync(500));
+        await MantenimientoAsync();
         Assert.NotEqual(JsonValueKind.Null, (await MiaAsync(duenio, pub)).GetProperty("disponibilidadPedidaUtc").ValueKind);
         Assert.Contains(await AvisosAsync(duenio, "PublicacionSigueDisponible"), m => m.Contains(titulo));
         Assert.Contains(Api.Correos(_f).Para(sesion.Usuario.Correo), m => m.Asunto == "¿Tus publicaciones siguen disponibles?" && m.Texto.Contains(titulo));
         Assert.Equal(HttpStatusCode.NotFound, (await otro.PostAsync($"/api/v1/publicaciones/{pub}/sigue-disponible", null)).StatusCode);
 
-        // Confirmar borra la pregunta y reinicia la cuenta de 30 días
-        Assert.Equal(HttpStatusCode.OK, (await duenio.PostAsync($"/api/v1/publicaciones/{pub}/sigue-disponible", null)).StatusCode);
-        Assert.Equal(JsonValueKind.Null, (await MiaAsync(duenio, pub)).GetProperty("disponibilidadPedidaUtc").ValueKind);
-        _reloj.Avanzar(TimeSpan.FromDays(8));
-        await RetenerAsync(r => r.PausarSinRespuestaAsync(500));
-        Assert.Equal("Disponible", (await MiaAsync(duenio, pub)).GetProperty("estado").GetString());
-
-        // Sin respuesta: se pregunta de nuevo y a los 7 días se pausa (sale del catálogo)
-        _reloj.Avanzar(TimeSpan.FromDays(23));
-        await RetenerAsync(r => r.PreguntarDisponibilidadAsync(500));
-        _reloj.Avanzar(TimeSpan.FromDays(6));
-        await RetenerAsync(r => r.PausarSinRespuestaAsync(500));
-        Assert.Equal("Disponible", (await MiaAsync(duenio, pub)).GetProperty("estado").GetString());
-        _reloj.Avanzar(TimeSpan.FromDays(2));
-        await RetenerAsync(r => r.PausarSinRespuestaAsync(500));
-        Assert.Equal("Pausada", (await MiaAsync(duenio, pub)).GetProperty("estado").GetString());
-        Assert.Contains(await AvisosAsync(duenio, "PublicacionPausada"), m => m.Contains(titulo));
-        Assert.Equal(HttpStatusCode.NotFound, (await otro.GetAsync($"/api/v1/publicaciones/{pub}")).StatusCode);
-        var resp = await otro.PostAsJsonAsync("/api/v1/solicitudes", new { publicacionId = pub, mensaje = "¿Aún la tienes?" });
-        Assert.False(resp.IsSuccessStatusCode);
-
-        // Reactivar la devuelve al catálogo
-        Assert.Equal(HttpStatusCode.OK, (await duenio.PostAsync($"/api/v1/publicaciones/{pub}/sigue-disponible", null)).StatusCode);
+        // Sin respuesta, aunque pasen meses: sigue publicada y no se vuelve a preguntar
+        _reloj.Avanzar(TimeSpan.FromDays(200));
+        await MantenimientoAsync();
         Assert.Equal("Disponible", (await MiaAsync(duenio, pub)).GetProperty("estado").GetString());
         Assert.Equal(HttpStatusCode.OK, (await otro.GetAsync($"/api/v1/publicaciones/{pub}")).StatusCode);
+        Assert.Single(await AvisosAsync(duenio, "PublicacionSigueDisponible"), m => m.Contains(titulo));
+
+        // Confirmar borra la pregunta
+        Assert.Equal(HttpStatusCode.OK, (await duenio.PostAsync($"/api/v1/publicaciones/{pub}/sigue-disponible", null)).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await MiaAsync(duenio, pub)).GetProperty("disponibilidadPedidaUtc").ValueKind);
     }
 
     [Fact]
@@ -122,9 +114,6 @@ public class RetencionTests : IClassFixture<FabricaApi>
         });
         Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
         Assert.Equal(JsonValueKind.Null, (await MiaAsync(duenio, pub)).GetProperty("disponibilidadPedidaUtc").ValueKind);
-        _reloj.Avanzar(TimeSpan.FromDays(8));
-        await RetenerAsync(r => r.PausarSinRespuestaAsync(500));
-        Assert.Equal("Disponible", (await MiaAsync(duenio, pub)).GetProperty("estado").GetString());
     }
 
     [Fact]

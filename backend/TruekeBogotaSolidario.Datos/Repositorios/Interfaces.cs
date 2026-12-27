@@ -138,8 +138,6 @@ public interface IPublicacionRepository
     /// editada o confirmada, ni con solicitudes nuevas). Solo las de dueños activos.
     /// </summary>
     Task<IReadOnlyList<Publicacion>> ListarSinActividadAsync(DateTime sinActividadDesdeUtc, DateTime ahoraUtc, int maximo);
-    /// <summary>Con seguimiento y su dueño: disponibles a las que se les preguntó antes de la fecha y nadie respondió.</summary>
-    Task<IReadOnlyList<Publicacion>> ListarParaPausarAsync(DateTime preguntadasAntesDeUtc, int maximo);
     void Agregar(Publicacion publicacion);
 }
 
